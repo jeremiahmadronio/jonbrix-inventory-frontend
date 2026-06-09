@@ -51,3 +51,4 @@ export {
   type ArchiveConfirmationModalProps,
 } from './ArchiveConfirmationModal';
 export { ErrorBoundary } from './ErrorBoundary';
+export { PagePlaceholder } from './PagePlaceholder';

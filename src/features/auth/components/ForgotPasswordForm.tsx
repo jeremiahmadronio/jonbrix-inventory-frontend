@@ -66,7 +66,12 @@ export function ForgotPasswordForm({
       </div>
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4"
+        autoComplete="off"
+        noValidate
+      >
         <div>
           <label
             htmlFor="reset-username"
@@ -78,8 +83,9 @@ export function ForgotPasswordForm({
             <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
             <input
               id="reset-username"
+              name="jonbrix_reset_user"
               type="text"
-              autoComplete="username"
+              autoComplete="off"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Enter your username"
@@ -101,8 +107,9 @@ export function ForgotPasswordForm({
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
             <input
               id="reset-email"
+              name="jonbrix_reset_email"
               type="email"
-              autoComplete="email"
+              autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"

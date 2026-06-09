@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import loginBgDesktop from '../../assets/login_bg.webp';
 import loginBgMobile from '../../assets/login_bg_mobile.webp';
@@ -12,6 +13,7 @@ import { LoginForm, type LoginFormValues } from './components/LoginForm';
 type AuthView = 'login' | 'forgot-password';
 
 export function LoginPage() {
+  const navigate = useNavigate();
   const [view, setView] = useState<AuthView>('login');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -27,8 +29,9 @@ export function LoginPage() {
     setLoading(true);
     try {
       // TODO: Connect to backend auth API once login endpoint is wired
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      toast.info('Login UI is ready. Connect backend auth endpoint next.');
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      toast.success('Signed in (UI preview mode).');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed.');
     } finally {

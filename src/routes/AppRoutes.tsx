@@ -1,11 +1,69 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { PagePlaceholder } from '../components/ui';
 import LoginPage from '../features/auth/LoginPage';
+import MainLayout from '../layouts/MainLayout';
 
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="*" element={<Navigate to="/login" replace />} />
+
+      <Route element={<MainLayout />}>
+        <Route
+          path="/dashboard"
+          element={<PagePlaceholder title="Dashboard" />}
+        />
+        <Route path="/sales" element={<PagePlaceholder title="Sales" />} />
+        <Route
+          path="/mechanics"
+          element={<PagePlaceholder title="Services" />}
+        />
+        <Route
+          path="/inventory"
+          element={<PagePlaceholder title="Inventory" />}
+        />
+        <Route
+          path="/products"
+          element={<PagePlaceholder title="Products (Master List)" />}
+        />
+        <Route
+          path="/suppliers"
+          element={<PagePlaceholder title="Suppliers" />}
+        />
+        <Route
+          path="/orders"
+          element={<PagePlaceholder title="Orders and Return" />}
+        />
+        <Route
+          path="/forecasting"
+          element={<PagePlaceholder title="Forecasting" />}
+        />
+        <Route
+          path="/stock-prediction"
+          element={<PagePlaceholder title="Stock Prediction" />}
+        />
+        <Route path="/reports" element={<PagePlaceholder title="Reports" />} />
+        <Route path="/archive" element={<PagePlaceholder title="Archive" />} />
+        <Route
+          path="/users"
+          element={<PagePlaceholder title="Users & Roles" />}
+        />
+        <Route
+          path="/audit-log"
+          element={<PagePlaceholder title="Audit Log" />}
+        />
+        <Route path="/profile" element={<PagePlaceholder title="Profile" />} />
+        <Route
+          path="/notifications"
+          element={<PagePlaceholder title="Notifications" />}
+        />
+        <Route
+          path="/settings"
+          element={<PagePlaceholder title="Settings" />}
+        />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }
