@@ -2,13 +2,20 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PagePlaceholder } from '../components/ui';
 import LoginPage from '../features/auth/LoginPage';
 import MainLayout from '../layouts/MainLayout';
+import { ProtectedRoute } from './ProtectedRoute';
 
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
 
-      <Route element={<MainLayout />}>
+      <Route
+        element={
+          <ProtectedRoute>
+            <MainLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route
           path="/dashboard"
           element={<PagePlaceholder title="Dashboard" />}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import logoLogin from '../../../assets/logo_login.png';
 
 export interface LoginFormValues {
@@ -10,6 +10,8 @@ export interface LoginFormValues {
 interface LoginFormProps {
   onSubmit: (values: LoginFormValues) => Promise<void> | void;
   onForgotPassword: () => void;
+  onForceDisconnect?: (values: LoginFormValues) => Promise<void> | void;
+  hasActiveSessionConflict?: boolean;
   error?: string | null;
   loading?: boolean;
 }
@@ -17,6 +19,8 @@ interface LoginFormProps {
 export function LoginForm({
   onSubmit,
   onForgotPassword,
+  onForceDisconnect,
+  hasActiveSessionConflict = false,
   error,
   loading = false,
 }: LoginFormProps) {
@@ -51,7 +55,7 @@ export function LoginForm({
           Welcome back
         </h2>
         <p className="text-sm text-zinc-500 font-normal mt-1">
-          Sign in to your account to continue
+          Sign in with your username or employee code
         </p>
       </div>
 
@@ -62,13 +66,13 @@ export function LoginForm({
         autoComplete="off"
         noValidate
       >
-        {/* Username */}
+        {/* Username / Employee Code */}
         <div>
           <label
             htmlFor="login-username"
             className="block text-xs font-semibold text-zinc-700 mb-1.5"
           >
-            Username
+            Username or Employee Code
           </label>
           <div className="relative">
             <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
@@ -79,7 +83,7 @@ export function LoginForm({
               autoComplete="off"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter your username"
+              placeholder="Enter username or EMP code"
               disabled={loading}
               className="w-full pl-10 pr-4 py-2.5 bg-zinc-50/80 hover:bg-zinc-50 focus:bg-white border border-zinc-200 hover:border-zinc-300 focus:border-zinc-900 focus:ring-4 focus:ring-zinc-900/8 rounded-xl text-sm font-normal text-zinc-900 placeholder:text-zinc-400 transition-all outline-none disabled:opacity-60"
               required
@@ -136,12 +140,28 @@ export function LoginForm({
 
         {/* Error Alert */}
         {error && (
-          <p
+          <div
             role="alert"
-            className="text-xs font-medium text-red-600 bg-red-50 px-3.5 py-2.5 rounded-xl border border-red-200/80"
+            className="text-xs font-medium text-red-600 bg-red-50 px-3.5 py-2.5 rounded-xl border border-red-200/80 space-y-2"
           >
-            {error}
-          </p>
+            <p>{error}</p>
+            {hasActiveSessionConflict && onForceDisconnect && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() =>
+                  onForceDisconnect({
+                    username: username.trim(),
+                    password,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Force disconnect other session</span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* Submit Button */}

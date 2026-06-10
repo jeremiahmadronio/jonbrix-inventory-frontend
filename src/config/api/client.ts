@@ -100,8 +100,9 @@ export const apiClient = {
   get: <T>(endpoint: string) => request<T>(endpoint, { method: 'GET' }),
   getBlob: (endpoint: string) => requestBlob(endpoint),
 
-  post: <T>(endpoint: string, payload?: unknown) =>
+  post: <T>(endpoint: string, payload?: unknown, options: RequestInit = {}) =>
     request<T>(endpoint, {
+      ...options,
       method: 'POST',
       body: payload !== undefined ? JSON.stringify(payload) : undefined,
     }),

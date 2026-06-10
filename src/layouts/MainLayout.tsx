@@ -10,17 +10,36 @@ import {
   Sun,
   User,
 } from 'lucide-react';
+import { API_BASE_URL } from '../config/constants';
+import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { Sidebar } from './Sidebar';
 
+function resolveAvatarUrl(path?: string | null): string {
+  if (!path) return '';
+  if (
+    path.startsWith('data:') ||
+    path.startsWith('http://') ||
+    path.startsWith('https://')
+  ) {
+    return path;
+  }
+  const apiOrigin = API_BASE_URL.replace(/\/api\/?$/, '');
+  return `${apiOrigin}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
 export function MainLayout() {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= 768
   );
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [avatarErrorForUrl, setAvatarErrorForUrl] = useState<string | null>(
+    null
+  );
 
   const isDark =
     theme === 'dark' ||
@@ -34,16 +53,19 @@ export function MainLayout() {
 
   const confirmLogout = async () => {
     setIsLoggingOut(true);
-    // TODO: Wire backend logout + clear AuthContext session
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    setIsLoggingOut(false);
-    setShowLogoutModal(false);
-    navigate('/login', { replace: true });
+    try {
+      await logout('Manual logout');
+    } finally {
+      setIsLoggingOut(false);
+      setShowLogoutModal(false);
+      navigate('/login', { replace: true });
+    }
   };
 
-  // Placeholder user display until AuthContext is connected
-  const displayName = 'Admin User';
-  const roleLabel = 'Administrator';
+  const displayName = user?.fullName || user?.username || 'User';
+  const roleLabel = user?.role || '—';
+  const avatarSrc = resolveAvatarUrl(user?.avatarUrl);
+  const showAvatar = Boolean(avatarSrc) && avatarErrorForUrl !== avatarSrc;
   const unreadCount = 0;
 
   return (
@@ -83,7 +105,16 @@ export function MainLayout() {
                 title="My profile"
               >
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 shadow-sm border border-border/55">
-                  <User className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  {showAvatar ? (
+                    <img
+                      src={avatarSrc}
+                      alt={displayName}
+                      className="h-full w-full object-cover"
+                      onError={() => setAvatarErrorForUrl(avatarSrc)}
+                    />
+                  ) : (
+                    <User className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  )}
                 </div>
                 <div className="hidden min-w-0 text-left sm:block">
                   <p className="truncate text-xs font-semibold leading-none text-zinc-800 dark:text-zinc-200">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ChevronDown,
@@ -13,7 +13,20 @@ import {
   SIDEBAR_NAVIGATION,
   type NavigationItem,
 } from '../config/navigation.config';
+import { useAuth } from '../hooks/useAuth';
 import { cn } from '../utils/cn';
+
+const MODULE_PERMISSION_MAP: Record<string, string> = {
+  'Orders and Return': 'Orders',
+  'Users & Roles': 'User Management',
+  'Audit Log': 'Audit Log',
+  Archive: 'Archive',
+  Reports: 'Reports',
+  Forecasting: 'Forecasting',
+  'Stock Prediction': 'Stock Prediction',
+  Services: 'Mechanic Services',
+  'Products (Master List)': 'Products',
+};
 
 interface SidebarProps {
   open: boolean;
@@ -37,7 +50,38 @@ export function Sidebar({
   items = SIDEBAR_NAVIGATION,
 }: SidebarProps) {
   const location = useLocation();
+  const { user } = useAuth();
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
+
+  const visibleItems = useMemo(() => {
+    if (!user || user.isRootAdmin) return items;
+
+    const permissionEntries = Object.keys(user.permissions ?? {});
+    if (permissionEntries.length === 0) {
+      return items;
+    }
+
+    const canView = (menuName: string) => {
+      const target = MODULE_PERMISSION_MAP[menuName] ?? menuName;
+      const actions = user.permissions?.[target];
+      return actions?.some((a) => a.toLowerCase() === 'view') ?? false;
+    };
+
+    return items
+      .map((item) => {
+        if (item.submenu) {
+          const filteredSub = item.submenu.filter((sub) => canView(sub.name));
+          return { ...item, submenu: filteredSub };
+        }
+        return item;
+      })
+      .filter((item) => {
+        if (item.submenu) {
+          return item.submenu.length > 0 || canView(item.name);
+        }
+        return canView(item.name);
+      });
+  }, [items, user]);
 
   const toggleMenu = (menuName: string) => {
     setExpandedMenus((prev) =>
@@ -137,7 +181,7 @@ export function Sidebar({
           )}
 
           <div className="space-y-1.5">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
               const isExpanded = expandedMenus.includes(item.name);

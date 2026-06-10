@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import loginBgDesktop from '../../assets/login_bg.webp';
 import loginBgMobile from '../../assets/login_bg_mobile.webp';
 import logoLogin from '../../assets/logo_login.png';
+import { ApiClientError } from '../../config/api/client';
+import { useAuth } from '../../hooks/useAuth';
 import {
   ForgotPasswordForm,
   type ForgotPasswordValues,
@@ -14,25 +16,49 @@ type AuthView = 'login' | 'forgot-password';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated, login } = useAuth();
   const [view, setView] = useState<AuthView>('login');
   const [error, setError] = useState<string | null>(null);
+  const [hasSessionConflict, setHasSessionConflict] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async ({ username, password }: LoginFormValues) => {
+  if (isAuthenticated) {
+    const redirectTo =
+      (location.state as { from?: string } | null)?.from || '/dashboard';
+    return <Navigate to={redirectTo} replace />;
+  }
+
+  const executeLogin = async (
+    { username, password }: LoginFormValues,
+    forceDisconnect = false
+  ) => {
     setError(null);
+    setHasSessionConflict(false);
 
     if (!username || !password) {
-      setError('Enter your username and password.');
+      setError('Enter your username or employee code and password.');
       return;
     }
 
     setLoading(true);
     try {
-      // TODO: Connect to backend auth API once login endpoint is wired
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      toast.success('Signed in (UI preview mode).');
-      navigate('/dashboard', { replace: true });
+      const result = await login({
+        username,
+        password,
+        forceDisconnect,
+      });
+
+      toast.success(`Welcome back, ${result.user.fullName || result.user.username}!`);
+      const isCashier = result.user.role?.trim().toLowerCase() === 'cashier';
+      const fallbackPath = isCashier ? '/sales' : '/dashboard';
+      const redirectTo =
+        (location.state as { from?: string } | null)?.from || fallbackPath;
+      navigate(redirectTo, { replace: true });
     } catch (err) {
+      if (err instanceof ApiClientError && err.status === 409) {
+        setHasSessionConflict(true);
+      }
       setError(err instanceof Error ? err.message : 'Login failed.');
     } finally {
       setLoading(false);
@@ -52,9 +78,11 @@ export function LoginPage() {
 
     setLoading(true);
     try {
-      // TODO: Connect to backend forgot-password endpoint
+      // TODO: Connect to backend forgot-password endpoint when implemented
       await new Promise((resolve) => setTimeout(resolve, 400));
-      toast.info('A reset code will be sent to your registered email.');
+      toast.info(
+        'Password reset endpoint is not yet enabled on the backend. Contact your administrator.'
+      );
       setView('login');
     } catch (err) {
       setError(
@@ -128,9 +156,12 @@ export function LoginPage() {
         <div className="mx-auto w-full max-w-[380px] md:max-w-none md:col-span-7 md:p-10 lg:p-12 flex flex-col justify-center md:min-h-[500px] bg-white">
           {view === 'login' ? (
             <LoginForm
-              onSubmit={handleLogin}
+              onSubmit={(values) => executeLogin(values, false)}
+              onForceDisconnect={(values) => executeLogin(values, true)}
+              hasActiveSessionConflict={hasSessionConflict}
               onForgotPassword={() => {
                 setError(null);
+                setHasSessionConflict(false);
                 setView('forgot-password');
               }}
               error={error}
@@ -141,6 +172,7 @@ export function LoginPage() {
               onSubmit={handleForgotPassword}
               onBack={() => {
                 setError(null);
+                setHasSessionConflict(false);
                 setView('login');
               }}
               error={error}
