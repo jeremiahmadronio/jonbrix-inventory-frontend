@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   ChevronDown,
   Eye,
   Package,
+  Plus,
   Search,
   SlidersHorizontal,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -28,6 +31,8 @@ import {
   type StockStatusFilter,
 } from '../../config/api/inventory.api';
 import { cn } from '../../utils/cn';
+import { BulkAdjustInventoryModal } from './components/BulkAdjustInventoryModal';
+import { InventoryActionModal } from './components/InventoryActionModal';
 import { InventoryAdjustModal } from './components/InventoryAdjustModal';
 import { InventoryDetailsModal } from './components/InventoryDetailsModal';
 
@@ -44,7 +49,7 @@ const INVENTORY_TABLE_SKELETON_COLUMNS: TableSkeletonColumn[] = [
   { header: 'Stock', align: 'center', widthClass: 'w-12' },
   { header: 'Reorder Level', align: 'center', widthClass: 'w-12' },
   { header: 'Status', align: 'center', widthClass: 'w-24' },
-  { header: 'Actions', align: 'right', widthClass: 'w-16' },
+  { header: 'Actions', align: 'right', widthClass: 'w-24' },
 ];
 
 function getStockBadgeClass(status: string): string {
@@ -77,6 +82,12 @@ export function InventoryPage() {
   const [adjustingItem, setAdjustingItem] = useState<InventoryItem | null>(
     null
   );
+  const [actionModal, setActionModal] = useState<{
+    open: boolean;
+    mode: 'archive' | 'trash';
+    item: InventoryItem | null;
+  }>({ open: false, mode: 'archive', item: null });
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -191,13 +202,24 @@ export function InventoryPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Inventory Management
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Monitor stock levels, reorder thresholds, and adjustment history
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Inventory Management
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Monitor stock levels, reorder thresholds, and adjustment history
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setBulkModalOpen(true)}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Bulk Adjust / Restock</span>
+        </button>
       </div>
 
       {/* KPI Summary Cards */}
@@ -404,6 +426,36 @@ export function InventoryPage() {
                           >
                             <SlidersHorizontal className="h-4 w-4" />
                           </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'archive',
+                                item,
+                              })
+                            }
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                            title={`Archive ${item.productName}`}
+                            aria-label={`Archive ${item.productName}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'trash',
+                                item,
+                              })
+                            }
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                            title={`Move ${item.productName} to trash`}
+                            aria-label={`Move ${item.productName} to trash`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -442,6 +494,29 @@ export function InventoryPage() {
           isOpen={true}
           item={adjustingItem}
           onClose={() => setAdjustingItem(null)}
+          onSuccess={triggerReload}
+        />
+      )}
+
+      {/* Bulk Adjust / Restock Modal */}
+      {bulkModalOpen && (
+        <BulkAdjustInventoryModal
+          isOpen={bulkModalOpen}
+          onClose={() => setBulkModalOpen(false)}
+          onSuccess={triggerReload}
+        />
+      )}
+
+      {/* Archive / Trash Inventory Modal */}
+      {actionModal.open && actionModal.item && (
+        <InventoryActionModal
+          key={`${actionModal.mode}-inv-${actionModal.item.inventoryId}`}
+          isOpen={actionModal.open}
+          mode={actionModal.mode}
+          item={actionModal.item}
+          onClose={() =>
+            setActionModal({ open: false, mode: 'archive', item: null })
+          }
           onSuccess={triggerReload}
         />
       )}

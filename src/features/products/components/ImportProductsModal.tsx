@@ -14,19 +14,13 @@ import {
   type ProductBulkImportResult,
 } from '../../../config/api/product.api';
 import { cn } from '../../../utils/cn';
+import {
+  normalizeImportFileToCsv,
+  PRODUCT_IMPORT_HEADERS,
+} from '../../../utils/productTemplate';
 
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
-const TEMPLATE_COLUMNS = [
-  'Product Name',
-  'Category',
-  'Specific Category',
-  'Supplier',
-  'Unit',
-  'Unit Cost',
-  'Retail Price',
-  'Initial Stock',
-  'Status',
-];
+const ALLOWED_EXTENSIONS = ['.xlsx', '.csv'];
 
 interface ImportProductsModalProps {
   isOpen: boolean;
@@ -62,14 +56,15 @@ export function ImportProductsModal({
       setError(null);
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.csv')) {
+    const lowerName = file.name.toLowerCase();
+    if (!ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext))) {
       setSelectedFile(null);
-      setError('Only .csv files are supported.');
+      setError('Only .xlsx or .csv files are supported.');
       return;
     }
     if (file.size > MAX_FILE_SIZE_BYTES) {
       setSelectedFile(null);
-      setError('CSV file must not exceed 2 MB.');
+      setError('File must not exceed 2 MB.');
       return;
     }
     setError(null);
@@ -108,22 +103,21 @@ export function ImportProductsModal({
     setError(null);
     setUploading(true);
     try {
-      const res = await productApi.importCsv(selectedFile);
+      const csvFile = await normalizeImportFileToCsv(selectedFile);
+      const res = await productApi.importCsv(csvFile);
       const data = res.data;
       if (data) {
         setResult(data);
-        if (data.importedCount > 0) {
+        if (data.failedCount === 0 && data.importedCount > 0) {
           onSuccess();
           toast.success(
-            data.failedCount === 0
-              ? `Imported ${data.importedCount} product${data.importedCount === 1 ? '' : 's'} successfully.`
-              : `Imported ${data.importedCount} product${data.importedCount === 1 ? '' : 's'} (${data.failedCount} skipped).`
+            `Successfully imported ${data.importedCount} product${data.importedCount === 1 ? '' : 's'}.`
           );
-          if (data.failedCount === 0) {
-            onClose();
-          }
-        } else {
-          toast.error('No products were imported. Check the skipped rows below.');
+          onClose();
+        } else if (data.failedCount > 0) {
+          toast.error(
+            `Import blocked: ${data.failedCount} validation error${data.failedCount === 1 ? '' : 's'} found. No products were saved.`
+          );
         }
       }
     } catch (err) {
@@ -137,7 +131,7 @@ export function ImportProductsModal({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Import Products (CSV)"
+      title="Bulk Import Products"
       maxWidth="xl"
     >
       <div className="space-y-4">
@@ -145,10 +139,10 @@ export function ImportProductsModal({
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200/70 dark:border-zinc-800 pb-4">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-              Use the exact template columns (up to 500 rows per upload)
+              Use the Excel template (up to 500 rows per upload)
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-              {TEMPLATE_COLUMNS.join(' · ')}
+              {PRODUCT_IMPORT_HEADERS.join(' · ')}
             </p>
           </div>
           <button
@@ -195,17 +189,17 @@ export function ImportProductsModal({
           <input
             ref={inputRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={handleFileChange}
             className="hidden"
           />
           <Upload className="h-5 w-5 text-zinc-400 mb-2" />
           <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-            Click to choose a CSV file or drag and drop
+            Click to choose an Excel (.xlsx) or CSV file, or drag and drop
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            UTF-8 CSV file up to 2 MB. Category and Supplier names must match
-            existing records.
+            Up to 2 MB. All rows are validated before saving — if any row has an
+            error, nothing is saved.
           </p>
         </div>
 
@@ -235,40 +229,45 @@ export function ImportProductsModal({
           </div>
         )}
 
-        {/* Import Result / Skipped Row Errors */}
+        {/* Import Result / Validation Errors */}
         {result && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-lg border border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5 text-xs">
-              <span className="flex items-center gap-1.5 font-medium text-zinc-900 dark:text-zinc-100">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                Imported {result.importedCount} of {result.totalRows} row
-                {result.totalRows === 1 ? '' : 's'}
-              </span>
-              {result.failedCount > 0 && (
-                <span className="font-medium text-red-600 dark:text-red-400 tabular-nums">
-                  {result.failedCount} skipped
+            {result.failedCount === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5 text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  Successfully imported {result.importedCount} product
+                  {result.importedCount === 1 ? '' : 's'}.
                 </span>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 px-3.5 py-2.5 text-xs">
+                <span className="font-medium text-red-700 dark:text-red-400">
+                  {result.failedCount} validation error
+                  {result.failedCount === 1 ? '' : 's'} found — no products were
+                  saved. Fix the rows below and re-upload.
+                </span>
+              </div>
+            )}
 
             {result.errors.length > 0 && (
-              <div className="max-h-48 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+              <div className="max-h-56 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900/95 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     <tr>
                       <th className="px-3 py-2 w-16">Row</th>
-                      <th className="px-3 py-2">Product</th>
+                      <th className="px-3 py-2 w-36">Column</th>
                       <th className="px-3 py-2">Reason</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/80 text-xs">
-                    {result.errors.map((err) => (
-                      <tr key={`${err.rowNumber}-${err.productName}`}>
+                    {result.errors.map((err, idx) => (
+                      <tr key={`${err.rowNumber}-${err.column}-${idx}`}>
                         <td className="px-3 py-2 font-medium tabular-nums text-zinc-700 dark:text-zinc-300">
-                          #{err.rowNumber}
+                          Row {err.rowNumber}
                         </td>
-                        <td className="px-3 py-2 text-zinc-900 dark:text-zinc-100">
-                          {err.productName}
+                        <td className="px-3 py-2 font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                          {err.column}
                         </td>
                         <td className="px-3 py-2 text-red-600 dark:text-red-400">
                           {err.reason}
@@ -308,7 +307,7 @@ export function ImportProductsModal({
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
           >
             {uploading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>{uploading ? 'Importing...' : 'Import CSV'}</span>
+            <span>{uploading ? 'Importing...' : 'Import Products'}</span>
           </button>
         </div>
       </div>

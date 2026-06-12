@@ -210,8 +210,8 @@ export function InventoryAdjustModal({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 p-1 text-xs">
             {(
               [
-                { value: 'DEDUCT', label: 'Deduct (-)' },
-                { value: 'RESTOCK', label: 'Restock (+)' },
+                { value: 'DEDUCT', label: 'Deduct' },
+                { value: 'RESTOCK', label: 'Restock' },
                 { value: 'SET_ACTUAL', label: 'Physical Count' },
                 { value: 'NONE', label: 'Reorder Only' },
               ] as const

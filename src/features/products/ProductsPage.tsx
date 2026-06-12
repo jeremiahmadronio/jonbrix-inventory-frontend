@@ -27,7 +27,9 @@ import {
   productApi,
   type ProductItem,
 } from '../../config/api/product.api';
+import { supplierApi } from '../../config/api/supplier.api';
 import { cn } from '../../utils/cn';
+import { downloadProductExcelTemplate } from '../../utils/productTemplate';
 import { CategoryFormModal } from './components/CategoryFormModal';
 import { DeleteCategoryModal } from './components/DeleteCategoryModal';
 import { ImportProductsModal } from './components/ImportProductsModal';
@@ -215,19 +217,12 @@ export function ProductsPage() {
   const handleDownloadTemplate = async () => {
     setDownloadingTemplate(true);
     try {
-      const blob = await productApi.downloadTemplate();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'jonbrix-products-template.csv';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      toast.success('Downloaded CSV template.');
+      const supRes = await supplierApi.getOptions();
+      await downloadProductExcelTemplate(categories, supRes.data ?? []);
+      toast.success('Downloaded Excel template.');
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : 'Failed to download CSV template.'
+        err instanceof Error ? err.message : 'Failed to download template.'
       );
     } finally {
       setDownloadingTemplate(false);
@@ -281,7 +276,7 @@ export function ProductsPage() {
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-xs"
           >
             <Upload className="h-4 w-4" />
-            <span>Import CSV</span>
+            <span>Import</span>
           </button>
 
           <button

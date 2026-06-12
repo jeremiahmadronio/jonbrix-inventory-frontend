@@ -67,6 +67,7 @@ export interface ProductPayload {
 
 export interface ProductBulkImportRowError {
   rowNumber: number;
+  column: string;
   productName: string;
   reason: string;
 }

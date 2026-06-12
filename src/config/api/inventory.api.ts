@@ -76,6 +76,17 @@ export interface InventoryAdjustPayload {
   reason?: string;
 }
 
+export interface InventoryBulkAdjustItemPayload {
+  inventoryId: number;
+  adjustmentType: 'RESTOCK' | 'DEDUCT';
+  quantity: number;
+  reason: string;
+}
+
+export interface InventoryBulkAdjustPayload {
+  items: InventoryBulkAdjustItemPayload[];
+}
+
 const INVENTORY_ENDPOINT = '/inventory';
 
 export const inventoryApi = {
@@ -106,4 +117,13 @@ export const inventoryApi = {
       `${INVENTORY_ENDPOINT}/${inventoryId}/adjust`,
       payload
     ),
+
+  archive: (inventoryId: number) =>
+    apiClient.put<void>(`${INVENTORY_ENDPOINT}/${inventoryId}/archive`),
+
+  moveToTrash: (inventoryId: number) =>
+    apiClient.put<void>(`${INVENTORY_ENDPOINT}/${inventoryId}/trash`),
+
+  bulkAdjust: (payload: InventoryBulkAdjustPayload) =>
+    apiClient.post<number>(`${INVENTORY_ENDPOINT}/bulk-adjust`, payload),
 };

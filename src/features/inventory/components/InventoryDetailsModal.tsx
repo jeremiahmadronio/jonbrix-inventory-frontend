@@ -177,10 +177,19 @@ export function InventoryDetailsModal({
 
           <div>
             <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Current Stock
+              Unit Measurement
+            </dt>
+            <dd className="mt-1 text-zinc-900 dark:text-zinc-100">
+              {info.unitOfMeasurement}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Quantity
             </dt>
             <dd className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-              {info.quantity} {info.unitOfMeasurement}
+              {info.quantity}
             </dd>
           </div>
 
@@ -190,6 +199,26 @@ export function InventoryDetailsModal({
             </dt>
             <dd className="mt-1 text-zinc-900 dark:text-zinc-100 tabular-nums">
               {info.expected} / {info.actual}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Difference
+            </dt>
+            <dd
+              className={cn(
+                'mt-1 font-medium tabular-nums',
+                info.actual - info.expected < 0
+                  ? 'text-red-600 dark:text-red-400'
+                  : info.actual - info.expected > 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-zinc-900 dark:text-zinc-100'
+              )}
+            >
+              {info.actual - info.expected > 0
+                ? `+${info.actual - info.expected}`
+                : info.actual - info.expected}
             </dd>
           </div>
 
