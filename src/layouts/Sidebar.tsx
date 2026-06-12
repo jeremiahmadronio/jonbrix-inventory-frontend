@@ -121,8 +121,8 @@ export function Sidebar({
           'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-r border-zinc-200/80 dark:border-zinc-800/80 transition-all duration-200 flex flex-col shrink-0 z-50',
           'fixed inset-y-0 left-0 md:static md:translate-x-0',
           open
-            ? 'w-[252px] translate-x-0'
-            : 'w-[252px] -translate-x-full md:w-[68px]'
+            ? 'w-[264px] translate-x-0'
+            : 'w-[264px] -translate-x-full md:w-[72px]'
         )}
       >
         {/* Brand Header */}
@@ -139,7 +139,7 @@ export function Sidebar({
                 onClick={handleLinkClick}
                 className="flex items-center gap-2.5 min-w-0"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white p-1">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white p-1">
                   <img
                     src={logoLogin}
                     alt={brandTitle}
@@ -147,11 +147,11 @@ export function Sidebar({
                   />
                 </div>
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-none">
+                  <span className="block text-[15px] font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-none">
                     {brandTitle}
                   </span>
                   {brandSubtitle && (
-                    <span className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                    <span className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                       {brandSubtitle}
                     </span>
                   )}
@@ -197,7 +197,7 @@ export function Sidebar({
           {visibleSections.map((section, sectionIdx) => (
             <div key={section.title}>
               {open ? (
-                <p className="px-2.5 mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
                   {section.title}
                 </p>
               ) : (
@@ -222,7 +222,7 @@ export function Sidebar({
                           className={cn(
                             'flex items-center transition-colors duration-150 relative cursor-pointer',
                             open
-                              ? 'gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px]'
+                              ? 'gap-3 px-3 py-2 rounded-lg text-sm'
                               : 'justify-center w-10 h-10 mx-auto rounded-lg',
                             isActive
                               ? 'bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white font-semibold'
@@ -232,7 +232,7 @@ export function Sidebar({
                           <Icon
                             className={cn(
                               'shrink-0',
-                              open ? 'w-4 h-4' : 'w-[18px] h-[18px]',
+                              open ? 'w-[17px] h-[17px]' : 'w-[19px] h-[19px]',
                               isActive
                                 ? 'text-white'
                                 : 'text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-100'
@@ -322,15 +322,15 @@ export function Sidebar({
             className={cn(
               'flex items-center rounded-lg transition-colors text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-900 cursor-pointer',
               open
-                ? 'gap-2.5 w-full px-2.5 py-2 text-[13px] font-medium'
+                ? 'gap-3 w-full px-3 py-2 text-sm font-medium'
                 : 'justify-center w-10 h-10 mx-auto'
             )}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
             {isDark ? (
-              <Sun className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <Sun className="w-[17px] h-[17px] shrink-0" strokeWidth={1.75} />
             ) : (
-              <Moon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <Moon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.75} />
             )}
             {open && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
           </button>
@@ -341,12 +341,12 @@ export function Sidebar({
             className={cn(
               'flex items-center rounded-lg transition-colors text-zinc-600 dark:text-zinc-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer',
               open
-                ? 'gap-2.5 px-2.5 py-2 w-full text-[13px] font-medium'
+                ? 'gap-3 px-3 py-2 w-full text-sm font-medium'
                 : 'w-10 h-10 mx-auto justify-center'
             )}
             title="Log out"
           >
-            <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <LogOut className="w-[17px] h-[17px] shrink-0" strokeWidth={1.75} />
             {open && <span>Log out</span>}
           </button>
         </div>

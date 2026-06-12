@@ -22,7 +22,7 @@ export function ThemeProvider({
     () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
   );
   const [accentColor, setAccentColor] = useState<string>(
-    () => localStorage.getItem(`${storageKey}-accent`) || 'blue'
+    () => localStorage.getItem(`${storageKey}-accent`) || 'default'
   );
   const [isCompact, setIsCompact] = useState<boolean>(
     () => localStorage.getItem(`${storageKey}-compact`) === 'true'
@@ -88,9 +88,14 @@ export function ThemeProvider({
       red: '#ef4444',
     };
 
-    const hex = colors[accentColor] || colors.blue;
-    root.style.setProperty('--primary', hex);
-    root.style.setProperty('--sidebar-primary', hex);
+    const hex = colors[accentColor];
+    if (hex) {
+      root.style.setProperty('--primary', hex);
+      root.style.setProperty('--sidebar-primary', hex);
+    } else {
+      root.style.removeProperty('--primary');
+      root.style.removeProperty('--sidebar-primary');
+    }
   }, [accentColor]);
 
   const value: ThemeProviderState = {
