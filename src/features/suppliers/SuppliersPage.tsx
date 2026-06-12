@@ -284,21 +284,21 @@ export function SuppliersPage() {
                       className="hover:bg-muted/30 transition-colors"
                     >
                       <td className="px-5 py-3.5">
-                        <p className="font-semibold text-foreground">
+                        <p className="text-sm font-medium text-foreground">
                           {supplier.supplierName}
                         </p>
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="space-y-0.5 text-xs">
+                        <div className="space-y-0.5">
                           {supplier.contactNumber ? (
-                            <p className="flex items-center gap-1.5 text-foreground whitespace-nowrap tabular-nums">
+                            <p className="flex items-center gap-1.5 text-sm text-foreground whitespace-nowrap tabular-nums">
                               <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                               <span>{supplier.contactNumber}</span>
                             </p>
                           ) : null}
                           {supplier.email ? (
                             <p
-                              className="flex items-center gap-1.5 text-muted-foreground"
+                              className="flex items-center gap-1.5 text-xs text-muted-foreground"
                               title={supplier.email}
                             >
                               <Mail className="h-3.5 w-3.5 shrink-0" />
@@ -308,20 +308,20 @@ export function SuppliersPage() {
                             </p>
                           ) : null}
                           {!supplier.contactNumber && !supplier.email && (
-                            <span className="text-muted-foreground">—</span>
+                            <span className="text-sm text-muted-foreground">—</span>
                           )}
                         </div>
                       </td>
                       <td className="px-5 py-3.5">
                         {supplier.address ? (
-                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground max-w-[280px]">
+                          <p className="flex items-center gap-1.5 text-sm text-muted-foreground max-w-[280px]">
                             <MapPin className="h-3.5 w-3.5 shrink-0" />
                             <span className="truncate" title={supplier.address}>
                               {supplier.address}
                             </span>
                           </p>
                         ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-sm text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
@@ -337,7 +337,7 @@ export function SuppliersPage() {
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <span
                           className={cn(
-                            'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
+                            'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
                             supplier.status === 'Inactive'
                               ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
                               : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400'
