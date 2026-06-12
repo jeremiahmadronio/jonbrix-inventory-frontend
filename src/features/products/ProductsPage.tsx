@@ -217,6 +217,8 @@ export function ProductsPage() {
                     >
                       {cat.productCount}{' '}
                       {cat.productCount === 1 ? 'item' : 'items'}
+                      {cat.specificCategories.length > 0 &&
+                        ` · ${cat.specificCategories.length} sub`}
                     </p>
                   </div>
 

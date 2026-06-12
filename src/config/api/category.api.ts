@@ -1,16 +1,23 @@
 import { apiClient } from './client';
 
+export interface SpecificCategoryItem {
+  specificCategoryId?: number;
+  name: string;
+}
+
 export interface CategoryItem {
   categoryId: number;
   categoryName: string;
   parentCategoryId: number | null;
   productCount: number;
   totalProductCount: number;
+  specificCategories: SpecificCategoryItem[];
 }
 
 export interface CategoryPayload {
   categoryName: string;
   parentCategoryId?: number | null;
+  specificCategories?: SpecificCategoryItem[];
 }
 
 const CATEGORIES_ENDPOINT = '/categories';

@@ -1,0 +1,399 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Archive,
+  Eye,
+  Loader2,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Truck,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { TablePagination } from '../../components/ui';
+import {
+  supplierApi,
+  type SupplierItem,
+} from '../../config/api/supplier.api';
+import { cn } from '../../utils/cn';
+import { SupplierActionModal } from './components/SupplierActionModal';
+import { SupplierDetailsModal } from './components/SupplierDetailsModal';
+import { SupplierFormModal } from './components/SupplierFormModal';
+
+export function SuppliersPage() {
+  const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  const [formModal, setFormModal] = useState<{
+    open: boolean;
+    mode: 'create' | 'edit';
+    supplier: SupplierItem | null;
+  }>({ open: false, mode: 'create', supplier: null });
+
+  const [actionModal, setActionModal] = useState<{
+    open: boolean;
+    mode: 'archive' | 'trash';
+    supplier: SupplierItem | null;
+  }>({ open: false, mode: 'archive', supplier: null });
+
+  const [viewingSupplier, setViewingSupplier] = useState<SupplierItem | null>(
+    null
+  );
+
+  const fetchSuppliers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await supplierApi.getAll();
+      setSuppliers(res.data ?? []);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to load suppliers.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    supplierApi
+      .getAll()
+      .then((res) => {
+        if (!cancelled) {
+          setSuppliers(res.data ?? []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          toast.error(
+            err instanceof Error ? err.message : 'Failed to load suppliers.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const query = searchTerm.trim().toLowerCase();
+  const filteredSuppliers = query
+    ? suppliers.filter(
+        (s) =>
+          s.supplierName.toLowerCase().includes(query) ||
+          (s.email ?? '').toLowerCase().includes(query) ||
+          (s.contactNumber ?? '').toLowerCase().includes(query) ||
+          (s.address ?? '').toLowerCase().includes(query)
+      )
+    : suppliers;
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredSuppliers.length / itemsPerPage)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedSuppliers = filteredSuppliers.slice(
+    (safePage - 1) * itemsPerPage,
+    safePage * itemsPerPage
+  );
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Suppliers
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage parts vendors and supplier contact records
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void fetchSuppliers()}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted/60 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw
+              className={cn('h-3.5 w-3.5', loading && 'animate-spin')}
+            />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setFormModal({ open: true, mode: 'create', supplier: null })
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Supplier</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Suppliers Table Card */}
+      <section className="rounded-xl border border-border bg-card overflow-hidden">
+        {/* Search Toolbar */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border px-4 sm:px-6 py-4">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search suppliers..."
+              className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+            />
+          </div>
+
+          <p className="text-xs font-medium text-muted-foreground">
+            {filteredSuppliers.length}{' '}
+            {filteredSuppliers.length === 1 ? 'supplier' : 'suppliers'}
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-14 text-sm text-muted-foreground gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Loading suppliers...</span>
+          </div>
+        ) : paginatedSuppliers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground mb-3">
+              <Truck className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-semibold text-foreground">
+              {query ? 'No matching suppliers found' : 'No suppliers yet'}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground max-w-sm">
+              {query
+                ? 'Try searching with a different supplier name, email, or contact number.'
+                : 'Add your first supplier so you can assign vendors when creating products.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-6 py-3">Supplier</th>
+                    <th className="px-6 py-3">Contact</th>
+                    <th className="px-6 py-3">Address</th>
+                    <th className="px-6 py-3 text-center">Products</th>
+                    <th className="px-6 py-3 text-center">Status</th>
+                    <th className="px-6 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70 text-sm">
+                  {paginatedSuppliers.map((supplier) => (
+                    <tr
+                      key={supplier.supplierId}
+                      className="hover:bg-muted/30 transition-colors"
+                    >
+                      <td className="px-6 py-3.5">
+                        <p className="font-semibold text-foreground">
+                          {supplier.supplierName}
+                        </p>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <div className="space-y-0.5 text-xs">
+                          {supplier.contactNumber ? (
+                            <p className="flex items-center gap-1.5 text-foreground">
+                              <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span>{supplier.contactNumber}</span>
+                            </p>
+                          ) : null}
+                          {supplier.email ? (
+                            <p className="flex items-center gap-1.5 text-muted-foreground">
+                              <Mail className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate max-w-[200px]">
+                                {supplier.email}
+                              </span>
+                            </p>
+                          ) : null}
+                          {!supplier.contactNumber && !supplier.email && (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        {supplier.address ? (
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground max-w-[260px]">
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate" title={supplier.address}>
+                              {supplier.address}
+                            </span>
+                          </p>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setViewingSupplier(supplier)}
+                          className="inline-flex items-center justify-center rounded-md bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground tabular-nums hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
+                          title={`View products for ${supplier.supplierName}`}
+                        >
+                          {supplier.productCount}
+                        </button>
+                      </td>
+                      <td className="px-6 py-3.5 text-center">
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
+                            supplier.status === 'Inactive'
+                              ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400'
+                          )}
+                        >
+                          {supplier.status || 'Active'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setViewingSupplier(supplier)}
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                            title={`View ${supplier.supplierName}`}
+                            aria-label={`View ${supplier.supplierName}`}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormModal({
+                                open: true,
+                                mode: 'edit',
+                                supplier,
+                              })
+                            }
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                            title={`Edit ${supplier.supplierName}`}
+                            aria-label={`Edit ${supplier.supplierName}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'archive',
+                                supplier,
+                              })
+                            }
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                            title={`Archive ${supplier.supplierName}`}
+                            aria-label={`Archive ${supplier.supplierName}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'trash',
+                                supplier,
+                              })
+                            }
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                            title={`Move ${supplier.supplierName} to trash`}
+                            aria-label={`Move ${supplier.supplierName} to trash`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <TablePagination
+              itemCount={filteredSuppliers.length}
+              currentPage={safePage}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+              onItemsPerPageChange={(size) => {
+                setItemsPerPage(size);
+                setCurrentPage(1);
+              }}
+              pageSizeOptions={[5, 10, 25, 50]}
+            />
+          </>
+        )}
+      </section>
+
+      {/* Add / Edit Supplier Modal */}
+      {formModal.open && (
+        <SupplierFormModal
+          key={
+            formModal.mode === 'edit' && formModal.supplier
+              ? `edit-${formModal.supplier.supplierId}`
+              : 'create'
+          }
+          isOpen={formModal.open}
+          mode={formModal.mode}
+          initialSupplier={formModal.supplier}
+          onClose={() =>
+            setFormModal({ open: false, mode: 'create', supplier: null })
+          }
+          onSuccess={() => void fetchSuppliers()}
+        />
+      )}
+
+      {/* View Supplier Details Modal */}
+      {viewingSupplier && (
+        <SupplierDetailsModal
+          key={`view-${viewingSupplier.supplierId}`}
+          isOpen={true}
+          supplier={viewingSupplier}
+          onClose={() => setViewingSupplier(null)}
+          onEdit={(s) => setFormModal({ open: true, mode: 'edit', supplier: s })}
+        />
+      )}
+
+      {/* Archive / Trash Confirmation Modal */}
+      {actionModal.open && actionModal.supplier && (
+        <SupplierActionModal
+          key={`${actionModal.mode}-${actionModal.supplier.supplierId}`}
+          isOpen={actionModal.open}
+          mode={actionModal.mode}
+          supplier={actionModal.supplier}
+          onClose={() =>
+            setActionModal({ open: false, mode: 'archive', supplier: null })
+          }
+          onSuccess={() => void fetchSuppliers()}
+        />
+      )}
+    </div>
+  );
+}
+
+export default SuppliersPage;

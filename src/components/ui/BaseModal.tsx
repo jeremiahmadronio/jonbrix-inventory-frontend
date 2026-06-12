@@ -107,25 +107,25 @@ export function BaseModal({
         aria-modal="true"
         aria-labelledby="modal-title"
       >
-        <div className="bg-card rounded-2xl shadow-2xl border border-border/80 flex flex-col min-h-0 max-h-full overflow-hidden">
-          <div className="flex shrink-0 items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border bg-muted/50">
+        <div className="bg-card rounded-xl shadow-2xl border border-zinc-200/80 dark:border-zinc-800 flex flex-col min-h-0 max-h-full overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between px-5 py-4 border-b border-zinc-200/70 dark:border-zinc-800">
             <h2
               id="modal-title"
-              className="text-lg sm:text-xl font-semibold text-foreground truncate pr-2"
+              className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 truncate pr-2"
             >
               {title}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-muted-foreground/70 hover:text-muted-foreground hover:bg-muted transition-colors duration-200 cursor-pointer shrink-0"
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
+          <div className="p-5 overflow-y-auto flex-1 min-h-0">
             {children}
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowRightLeft, Loader2, Trash2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BaseModal, SearchableSelect } from '../../../components/ui';
 import {
@@ -40,7 +40,7 @@ export function DeleteCategoryModal({
     setError(null);
 
     if (needsReassignment && !targetCategoryId) {
-      setError('Select a destination category for existing products first.');
+      setError('Select a destination category first.');
       return;
     }
 
@@ -53,7 +53,7 @@ export function DeleteCategoryModal({
       toast.success(
         needsReassignment
           ? `Moved ${category.totalProductCount} product(s) and deleted "${category.categoryName}".`
-          : `Deleted category "${category.categoryName}".`
+          : `Deleted "${category.categoryName}".`
       );
       onSuccess(category.categoryId);
       onClose();
@@ -70,51 +70,37 @@ export function DeleteCategoryModal({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title={needsReassignment ? 'Move Products & Delete Category' : 'Delete Category'}
-      maxWidth="md"
+      title={
+        needsReassignment
+          ? `Move products & delete "${category.categoryName}"`
+          : `Delete "${category.categoryName}"`
+      }
+      maxWidth="sm"
     >
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/30 p-3.5">
-          <div
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-              needsReassignment
-                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                : 'bg-red-500/15 text-red-600 dark:text-red-400'
-            }`}
-          >
-            {needsReassignment ? (
-              <ArrowRightLeft className="h-5 w-5" />
-            ) : (
-              <AlertTriangle className="h-5 w-5" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">
+        {needsReassignment ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+              {category.totalProductCount} product
+              {category.totalProductCount === 1 ? '' : 's'}
+            </span>{' '}
+            currently use this category. Pick another category to move them to
+            before deleting.
+          </p>
+        ) : (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            This will permanently remove{' '}
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
               {category.categoryName}
-            </p>
-            {needsReassignment ? (
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                This category currently has{' '}
-                <span className="font-semibold text-foreground">
-                  {category.totalProductCount} product
-                  {category.totalProductCount === 1 ? '' : 's'}
-                </span>{' '}
-                assigned to it. Choose another category to transfer those
-                products before deleting.
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                No products are assigned to this category. Deleting it will
-                permanently remove it from the catalog.
-              </p>
-            )}
-          </div>
-        </div>
+            </span>{' '}
+            from your catalog. This action cannot be undone.
+          </p>
+        )}
 
         {needsReassignment && (
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
-              Move products to category
+            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              Move products to
             </label>
             {targetOptions.length > 0 ? (
               <SearchableSelect
@@ -124,12 +110,12 @@ export function DeleteCategoryModal({
                   setTargetCategoryId(val);
                   setError(null);
                 }}
-                placeholder="Select replacement category..."
+                placeholder="Select replacement category"
                 emptyMessage="No other categories found."
                 disabled={deleting}
               />
             ) : (
-              <p className="rounded-xl border border-amber-300/70 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+              <p className="rounded-lg border border-amber-300/70 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                 Create another category first before deleting this one.
               </p>
             )}
@@ -139,18 +125,18 @@ export function DeleteCategoryModal({
         {error && (
           <p
             role="alert"
-            className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+            className="text-xs font-medium text-red-600 dark:text-red-400"
           >
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2.5 pt-2">
+        <div className="flex items-center justify-end gap-2 border-t border-zinc-200/70 dark:border-zinc-800 pt-4">
           <button
             type="button"
             onClick={onClose}
             disabled={deleting}
-            className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-50"
+            className="h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -162,19 +148,15 @@ export function DeleteCategoryModal({
               (needsReassignment &&
                 (targetOptions.length === 0 || !targetCategoryId))
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
           >
-            {deleting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="h-3.5 w-3.5" />
-            )}
+            {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             <span>
               {deleting
                 ? 'Deleting...'
                 : needsReassignment
                   ? 'Move & Delete'
-                  : 'Delete Category'}
+                  : 'Delete'}
             </span>
           </button>
         </div>
