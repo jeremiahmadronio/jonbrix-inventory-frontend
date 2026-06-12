@@ -2,6 +2,15 @@
 @import "tw-animate-css";
 @import "./theme.css";
 
+/* Sonner wide notification bar */
+[data-sonner-toaster] {
+  --width: min(640px, calc(100vw - 2rem)) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] {
+  width: var(--width) !important;
+}
+
 /* Hide browser default password reveal and clear icons */
 input::-ms-reveal,
 input::-ms-clear {

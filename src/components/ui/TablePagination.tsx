@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn } from '../../utils/cn';
 
 export interface TablePaginationProps {
   itemCount: number;
@@ -50,72 +51,78 @@ export function TablePagination({
   };
 
   const pageNumbers = getPageNumbers();
-  const options = pageSizeOptions ?? [3, 5, 10, 25];
+  const options = pageSizeOptions ?? [5, 10, 25, 50];
 
   return (
-    <div className="flex items-center justify-between px-6 py-4 border-t border-border">
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground dark:text-muted-foreground/70">
-          Show
-        </span>
-        <select
-          value={itemsPerPage}
-          onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
-          className="border border-border dark:border-gray-600 rounded-md px-2 py-1 text-sm bg-card dark:bg-gray-700 text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          {options.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
-        <span className="text-sm text-muted-foreground dark:text-muted-foreground/70">
-          entries
-        </span>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-border px-5 py-3 text-xs">
+      <div className="flex items-center gap-2 text-muted-foreground">
+        <span>Show</span>
+        <div className="relative inline-flex items-center">
+          <select
+            value={itemsPerPage}
+            onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
+            aria-label="Rows per page"
+            className="h-7 appearance-none rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-2.5 pr-7 text-xs font-medium leading-none text-foreground tabular-nums outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600 cursor-pointer"
+          >
+            {options.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground" />
+        </div>
+        <span>entries</span>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground dark:text-muted-foreground/70">
+
+      <div className="flex items-center gap-2.5">
+        <span className="text-muted-foreground tabular-nums">
           Page {page} of {totalPages}
         </span>
-        <div className="flex gap-1">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onPageChange(page - 1)}
             disabled={page === 1}
-            className="p-1 rounded border border-border dark:border-gray-600 disabled:opacity-50 hover:bg-muted dark:hover:bg-gray-700 text-muted-foreground dark:text-gray-300"
+            aria-label="Previous page"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-muted-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-foreground transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
+
           {pageNumbers.map((p, index) =>
             p === '...' ? (
               <span
                 key={`ellipsis-${index}`}
-                className="px-3 py-1 flex items-center justify-center text-sm text-muted-foreground"
+                className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground"
               >
-                ...
+                …
               </span>
             ) : (
               <button
                 key={`page-${p}`}
                 type="button"
                 onClick={() => onPageChange(p as number)}
-                className={`px-3 py-1 rounded border text-sm ${
+                className={cn(
+                  'inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-xs font-medium tabular-nums transition-colors cursor-pointer',
                   p === page
-                    ? 'bg-primary text-white border-primary'
-                    : 'border-border dark:border-gray-600 hover:bg-muted dark:hover:bg-gray-700 text-muted-foreground dark:text-gray-300'
-                }`}
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-muted-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-foreground'
+                )}
               >
                 {p}
               </button>
             )
           )}
+
           <button
             type="button"
             onClick={() => onPageChange(page + 1)}
             disabled={page === totalPages}
-            className="p-1 rounded border border-border dark:border-gray-600 disabled:opacity-50 hover:bg-muted dark:hover:bg-gray-700 text-muted-foreground dark:text-gray-300"
+            aria-label="Next page"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-muted-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-foreground transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

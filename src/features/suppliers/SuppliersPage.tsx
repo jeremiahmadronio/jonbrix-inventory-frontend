@@ -1,35 +1,52 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Archive,
+  Ban,
+  CheckCircle2,
   Eye,
   Loader2,
   Mail,
   MapPin,
+  Package,
   Pencil,
   Phone,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   Truck,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { TablePagination } from '../../components/ui';
+import { KpiCard, TablePagination } from '../../components/ui';
 import {
   supplierApi,
   type SupplierItem,
+  type SupplierPageSummary,
 } from '../../config/api/supplier.api';
 import { cn } from '../../utils/cn';
 import { SupplierActionModal } from './components/SupplierActionModal';
 import { SupplierDetailsModal } from './components/SupplierDetailsModal';
 import { SupplierFormModal } from './components/SupplierFormModal';
 
+const EMPTY_SUMMARY: SupplierPageSummary = {
+  totalSuppliers: 0,
+  activeSuppliers: 0,
+  inactiveSuppliers: 0,
+  totalLinkedProducts: 0,
+};
+
 export function SuppliersPage() {
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
+  const [summary, setSummary] = useState<SupplierPageSummary>(EMPTY_SUMMARY);
+  const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'Active' | 'Inactive'
+  >('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const [formModal, setFormModal] = useState<{
     open: boolean;
@@ -47,27 +64,32 @@ export function SuppliersPage() {
     null
   );
 
-  const fetchSuppliers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await supplierApi.getAll();
-      setSuppliers(res.data ?? []);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Failed to load suppliers.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
 
   useEffect(() => {
     let cancelled = false;
     supplierApi
-      .getAll()
+      .getAll({
+        page: currentPage,
+        size: itemsPerPage,
+        status: statusFilter,
+        search: debouncedSearch,
+      })
       .then((res) => {
-        if (!cancelled) {
-          setSuppliers(res.data ?? []);
+        if (cancelled) return;
+        const payload = res.data;
+        if (payload) {
+          setSuppliers(payload.items ?? []);
+          setTotalItems(payload.totalItems ?? 0);
+          setSummary(payload.summary ?? EMPTY_SUMMARY);
+          if (payload.page && payload.page !== currentPage) {
+            setCurrentPage(payload.page);
+          }
         }
       })
       .catch((err) => {
@@ -86,28 +108,32 @@ export function SuppliersPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, refreshTick]);
 
-  const query = searchTerm.trim().toLowerCase();
-  const filteredSuppliers = query
-    ? suppliers.filter(
-        (s) =>
-          s.supplierName.toLowerCase().includes(query) ||
-          (s.email ?? '').toLowerCase().includes(query) ||
-          (s.contactNumber ?? '').toLowerCase().includes(query) ||
-          (s.address ?? '').toLowerCase().includes(query)
-      )
-    : suppliers;
+  const triggerReload = () => {
+    setLoading(true);
+    setRefreshTick((n) => n + 1);
+  };
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredSuppliers.length / itemsPerPage)
-  );
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedSuppliers = filteredSuppliers.slice(
-    (safePage - 1) * itemsPerPage,
-    safePage * itemsPerPage
-  );
+  const handleStatusChange = (next: 'ALL' | 'Active' | 'Inactive') => {
+    if (next === statusFilter) return;
+    setLoading(true);
+    setStatusFilter(next);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    setLoading(true);
+    setCurrentPage(nextPage);
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    setLoading(true);
+    setItemsPerPage(nextSize);
+    setCurrentPage(1);
+  };
+
+  const hasActiveFilters = Boolean(debouncedSearch) || statusFilter !== 'ALL';
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
@@ -122,53 +148,97 @@ export function SuppliersPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void fetchSuppliers()}
-            disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted/60 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw
-              className={cn('h-3.5 w-3.5', loading && 'animate-spin')}
-            />
-            <span>Refresh</span>
-          </button>
+        <button
+          type="button"
+          onClick={() =>
+            setFormModal({ open: true, mode: 'create', supplier: null })
+          }
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Add Supplier</span>
+        </button>
+      </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setFormModal({ open: true, mode: 'create', supplier: null })
-            }
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Supplier</span>
-          </button>
-        </div>
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard
+          label="Total Suppliers"
+          value={summary.totalSuppliers}
+          subtitle="All registered vendors"
+          icon={<Truck className="h-4 w-4" />}
+          active={statusFilter === 'ALL'}
+          onClick={() => handleStatusChange('ALL')}
+        />
+        <KpiCard
+          label="Active Suppliers"
+          value={summary.activeSuppliers}
+          subtitle="Available for orders"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          tone="success"
+          active={statusFilter === 'Active'}
+          onClick={() =>
+            handleStatusChange(statusFilter === 'Active' ? 'ALL' : 'Active')
+          }
+        />
+        <KpiCard
+          label="Inactive Suppliers"
+          value={summary.inactiveSuppliers}
+          subtitle="Currently disabled"
+          icon={<Ban className="h-4 w-4" />}
+          active={statusFilter === 'Inactive'}
+          onClick={() =>
+            handleStatusChange(statusFilter === 'Inactive' ? 'ALL' : 'Inactive')
+          }
+        />
+        <KpiCard
+          label="Linked Products"
+          value={summary.totalLinkedProducts}
+          subtitle="Catalog items supplied"
+          icon={<Package className="h-4 w-4" />}
+        />
       </div>
 
       {/* Suppliers Table Card */}
       <section className="rounded-xl border border-border bg-card overflow-hidden">
-        {/* Search Toolbar */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border px-4 sm:px-6 py-4">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search suppliers..."
-              className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
-            />
+        {/* Search & Filter Toolbar */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border px-5 py-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center w-full sm:w-auto">
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search suppliers..."
+                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+              />
+            </div>
+
+            <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 p-0.5 text-xs">
+              {(['ALL', 'Active', 'Inactive'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => handleStatusChange(option)}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer',
+                    statusFilter === option
+                      ? 'bg-white dark:bg-zinc-800 text-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {option === 'ALL' ? 'All' : option}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <p className="text-xs font-medium text-muted-foreground">
-            {filteredSuppliers.length}{' '}
-            {filteredSuppliers.length === 1 ? 'supplier' : 'suppliers'}
+          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+            {totalItems} {totalItems === 1 ? 'supplier' : 'suppliers'}
           </p>
         </div>
 
@@ -177,17 +247,19 @@ export function SuppliersPage() {
             <Loader2 className="h-4 w-4 animate-spin" />
             <span>Loading suppliers...</span>
           </div>
-        ) : paginatedSuppliers.length === 0 ? (
+        ) : suppliers.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground mb-3">
               <Truck className="h-5 w-5" />
             </div>
             <p className="text-sm font-semibold text-foreground">
-              {query ? 'No matching suppliers found' : 'No suppliers yet'}
+              {hasActiveFilters
+                ? 'No matching suppliers found'
+                : 'No suppliers yet'}
             </p>
             <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-              {query
-                ? 'Try searching with a different supplier name, email, or contact number.'
+              {hasActiveFilters
+                ? 'Try adjusting your search or status filter.'
                 : 'Add your first supplier so you can assign vendors when creating products.'}
             </p>
           </div>
@@ -197,37 +269,40 @@ export function SuppliersPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    <th className="px-6 py-3">Supplier</th>
-                    <th className="px-6 py-3">Contact</th>
-                    <th className="px-6 py-3">Address</th>
-                    <th className="px-6 py-3 text-center">Products</th>
-                    <th className="px-6 py-3 text-center">Status</th>
-                    <th className="px-6 py-3 text-right">Actions</th>
+                    <th className="px-5 py-3">Supplier</th>
+                    <th className="px-5 py-3">Contact</th>
+                    <th className="px-5 py-3">Address</th>
+                    <th className="px-5 py-3 text-center">Products</th>
+                    <th className="px-5 py-3 text-center">Status</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70 text-sm">
-                  {paginatedSuppliers.map((supplier) => (
+                  {suppliers.map((supplier) => (
                     <tr
                       key={supplier.supplierId}
                       className="hover:bg-muted/30 transition-colors"
                     >
-                      <td className="px-6 py-3.5">
+                      <td className="px-5 py-3.5">
                         <p className="font-semibold text-foreground">
                           {supplier.supplierName}
                         </p>
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className="px-5 py-3.5">
                         <div className="space-y-0.5 text-xs">
                           {supplier.contactNumber ? (
-                            <p className="flex items-center gap-1.5 text-foreground">
+                            <p className="flex items-center gap-1.5 text-foreground whitespace-nowrap tabular-nums">
                               <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                               <span>{supplier.contactNumber}</span>
                             </p>
                           ) : null}
                           {supplier.email ? (
-                            <p className="flex items-center gap-1.5 text-muted-foreground">
+                            <p
+                              className="flex items-center gap-1.5 text-muted-foreground"
+                              title={supplier.email}
+                            >
                               <Mail className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate max-w-[200px]">
+                              <span className="truncate max-w-[260px]">
                                 {supplier.email}
                               </span>
                             </p>
@@ -237,9 +312,9 @@ export function SuppliersPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className="px-5 py-3.5">
                         {supplier.address ? (
-                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground max-w-[260px]">
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground max-w-[280px]">
                             <MapPin className="h-3.5 w-3.5 shrink-0" />
                             <span className="truncate" title={supplier.address}>
                               {supplier.address}
@@ -249,17 +324,17 @@ export function SuppliersPage() {
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-6 py-3.5 text-center">
+                      <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setViewingSupplier(supplier)}
-                          className="inline-flex items-center justify-center rounded-md bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground tabular-nums hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
+                          className="text-sm font-medium text-foreground tabular-nums hover:underline cursor-pointer"
                           title={`View products for ${supplier.supplierName}`}
                         >
                           {supplier.productCount}
                         </button>
                       </td>
-                      <td className="px-6 py-3.5 text-center">
+                      <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <span
                           className={cn(
                             'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
@@ -271,7 +346,7 @@ export function SuppliersPage() {
                           {supplier.status || 'Active'}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className="px-5 py-3.5 whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
@@ -336,14 +411,11 @@ export function SuppliersPage() {
             </div>
 
             <TablePagination
-              itemCount={filteredSuppliers.length}
-              currentPage={safePage}
+              itemCount={totalItems}
+              currentPage={currentPage}
               itemsPerPage={itemsPerPage}
-              onPageChange={setCurrentPage}
-              onItemsPerPageChange={(size) => {
-                setItemsPerPage(size);
-                setCurrentPage(1);
-              }}
+              onPageChange={handlePageChange}
+              onItemsPerPageChange={handlePageSizeChange}
               pageSizeOptions={[5, 10, 25, 50]}
             />
           </>
@@ -364,7 +436,7 @@ export function SuppliersPage() {
           onClose={() =>
             setFormModal({ open: false, mode: 'create', supplier: null })
           }
-          onSuccess={() => void fetchSuppliers()}
+          onSuccess={triggerReload}
         />
       )}
 
@@ -389,7 +461,7 @@ export function SuppliersPage() {
           onClose={() =>
             setActionModal({ open: false, mode: 'archive', supplier: null })
           }
-          onSuccess={() => void fetchSuppliers()}
+          onSuccess={triggerReload}
         />
       )}
     </div>

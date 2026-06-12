@@ -51,4 +51,5 @@ export {
   type ArchiveConfirmationModalProps,
 } from './ArchiveConfirmationModal';
 export { ErrorBoundary } from './ErrorBoundary';
+export { KpiCard, type KpiCardProps, type KpiTone } from './KpiCard';
 export { PagePlaceholder } from './PagePlaceholder';
