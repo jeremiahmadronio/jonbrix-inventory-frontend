@@ -52,4 +52,15 @@ export {
 } from './ArchiveConfirmationModal';
 export { ErrorBoundary } from './ErrorBoundary';
 export { KpiCard, type KpiCardProps, type KpiTone } from './KpiCard';
+export {
+  Skeleton,
+  TableSkeleton,
+  CardGridSkeleton,
+  KpiRowSkeleton,
+  PageContentSkeleton,
+  type TableSkeletonColumn,
+  type TableSkeletonProps,
+  type CardGridSkeletonProps,
+  type KpiRowSkeletonProps,
+} from './Skeleton';
 export { PagePlaceholder } from './PagePlaceholder';

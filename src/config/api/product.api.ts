@@ -30,6 +30,10 @@ export interface ProductPriceHistoryItem {
 
 export interface ProductDetailsItem extends ProductItem {
   priceHistory: ProductPriceHistoryItem[];
+  historyPage: number;
+  historySize: number;
+  historyTotalItems: number;
+  historyTotalPages: number;
 }
 
 export interface ProductPageResponse {
@@ -61,6 +65,19 @@ export interface ProductPayload {
   isService?: boolean;
 }
 
+export interface ProductBulkImportRowError {
+  rowNumber: number;
+  productName: string;
+  reason: string;
+}
+
+export interface ProductBulkImportResult {
+  totalRows: number;
+  importedCount: number;
+  failedCount: number;
+  errors: ProductBulkImportRowError[];
+}
+
 const PRODUCTS_ENDPOINT = '/products';
 
 export const productApi = {
@@ -81,8 +98,10 @@ export const productApi = {
     );
   },
 
-  getById: (productId: number) =>
-    apiClient.get<ProductDetailsItem>(`${PRODUCTS_ENDPOINT}/${productId}`),
+  getById: (productId: number, historyPage = 1, historySize = 10) =>
+    apiClient.get<ProductDetailsItem>(
+      `${PRODUCTS_ENDPOINT}/${productId}?historyPage=${historyPage}&historySize=${historySize}`
+    ),
 
   create: (payload: ProductPayload) =>
     apiClient.post<ProductItem>(PRODUCTS_ENDPOINT, payload),
@@ -95,4 +114,16 @@ export const productApi = {
 
   moveToTrash: (productId: number) =>
     apiClient.put<void>(`${PRODUCTS_ENDPOINT}/${productId}/trash`),
+
+  downloadTemplate: () =>
+    apiClient.getBlob(`${PRODUCTS_ENDPOINT}/import/template`),
+
+  importCsv: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient.postFormData<ProductBulkImportResult>(
+      `${PRODUCTS_ENDPOINT}/import`,
+      formData
+    );
+  },
 };

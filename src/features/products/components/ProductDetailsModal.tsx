@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Pencil } from 'lucide-react';
-import { BaseModal } from '../../../components/ui';
+import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
+import { BaseModal, Skeleton } from '../../../components/ui';
 import {
   productApi,
   type ProductDetailsItem,
   type ProductItem,
 } from '../../../config/api/product.api';
+
+const HISTORY_PAGE_SIZE = 10;
 
 interface ProductDetailsModalProps {
   isOpen: boolean;
@@ -40,13 +42,14 @@ export function ProductDetailsModal({
   onEdit,
 }: ProductDetailsModalProps) {
   const [details, setDetails] = useState<ProductDetailsItem | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     productApi
-      .getById(product.productId)
+      .getById(product.productId, historyPage, HISTORY_PAGE_SIZE)
       .then((res) => {
         if (!cancelled) {
           setDetails(res.data ?? null);
@@ -71,13 +74,21 @@ export function ProductDetailsModal({
     return () => {
       cancelled = true;
     };
-  }, [product.productId]);
+  }, [product.productId, historyPage]);
 
   const info = details ?? product;
   const history = details?.priceHistory ?? [];
+  const totalPages = details?.historyTotalPages ?? 1;
+  const totalHistoryItems = details?.historyTotalItems ?? history.length;
   const marginAmount = info.posPrice - info.unitPrice;
   const marginPct =
     info.unitPrice > 0 ? (marginAmount / info.unitPrice) * 100 : null;
+
+  const goToHistoryPage = (next: number) => {
+    if (next < 1 || next > totalPages || next === historyPage) return;
+    setLoading(true);
+    setHistoryPage(next);
+  };
 
   return (
     <BaseModal
@@ -97,8 +108,8 @@ export function ProductDetailsModal({
               <span
                 className={
                   info.status === 'Inactive'
-                    ? 'inline-flex items-center rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400'
-                    : 'inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400'
+                    ? 'inline-flex items-center rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-400'
+                    : 'inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'
                 }
               >
                 {info.status || 'Active'}
@@ -200,16 +211,52 @@ export function ProductDetailsModal({
           </div>
         </dl>
 
-        {/* Unit Cost Price History */}
+        {/* Unit Cost Price History (10 per page) */}
         <div className="space-y-2.5">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Unit Cost History
-          </h4>
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Unit Cost History
+              {!loading && totalHistoryItems > 0 && (
+                <span className="ml-1.5 font-medium tabular-nums">
+                  ({totalHistoryItems})
+                </span>
+              )}
+            </h4>
+
+            {totalHistoryItems > HISTORY_PAGE_SIZE && (
+              <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="tabular-nums">
+                  Page {historyPage} of {totalPages}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => goToHistoryPage(historyPage - 1)}
+                    disabled={loading || historyPage <= 1}
+                    aria-label="Previous history page"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToHistoryPage(historyPage + 1)}
+                    disabled={loading || historyPage >= totalPages}
+                    aria-label="Next history page"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-xs text-zinc-500 dark:text-zinc-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Loading history...</span>
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-3.5 space-y-2.5">
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-5/6" />
+              <Skeleton className="h-3.5 w-4/6" />
             </div>
           ) : error ? (
             <p
@@ -223,7 +270,7 @@ export function ProductDetailsModal({
               No price history recorded yet.
             </p>
           ) : (
-            <div className="max-h-48 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <div className="max-h-56 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900/95 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   <tr>

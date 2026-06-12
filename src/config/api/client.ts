@@ -63,7 +63,7 @@ async function request<T>(
 
 async function requestBlob(endpoint: string): Promise<Blob> {
   const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
-  const headers = new Headers({ Accept: 'application/octet-stream' });
+  const headers = new Headers({ Accept: '*/*' });
 
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);

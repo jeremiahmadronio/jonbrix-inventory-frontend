@@ -4,7 +4,6 @@ import {
   Ban,
   CheckCircle2,
   Eye,
-  Loader2,
   Mail,
   MapPin,
   Package,
@@ -16,7 +15,13 @@ import {
   Truck,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { KpiCard, TablePagination } from '../../components/ui';
+import {
+  KpiCard,
+  KpiRowSkeleton,
+  TablePagination,
+  TableSkeleton,
+  type TableSkeletonColumn,
+} from '../../components/ui';
 import {
   supplierApi,
   type SupplierItem,
@@ -34,11 +39,21 @@ const EMPTY_SUMMARY: SupplierPageSummary = {
   totalLinkedProducts: 0,
 };
 
+const SUPPLIER_TABLE_SKELETON_COLUMNS: TableSkeletonColumn[] = [
+  { header: 'Supplier', widthClass: 'w-36' },
+  { header: 'Contact', widthClass: 'w-28', twoLines: true },
+  { header: 'Address', widthClass: 'w-44' },
+  { header: 'Products', align: 'center', widthClass: 'w-10' },
+  { header: 'Status', align: 'center', widthClass: 'w-16' },
+  { header: 'Actions', align: 'right', widthClass: 'w-24' },
+];
+
 export function SuppliersPage() {
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
   const [summary, setSummary] = useState<SupplierPageSummary>(EMPTY_SUMMARY);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
@@ -102,6 +117,7 @@ export function SuppliersPage() {
       .finally(() => {
         if (!cancelled) {
           setLoading(false);
+          setInitialLoaded(true);
         }
       });
 
@@ -161,43 +177,49 @@ export function SuppliersPage() {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <KpiCard
-          label="Total Suppliers"
-          value={summary.totalSuppliers}
-          subtitle="All registered vendors"
-          icon={<Truck className="h-4 w-4" />}
-          active={statusFilter === 'ALL'}
-          onClick={() => handleStatusChange('ALL')}
-        />
-        <KpiCard
-          label="Active Suppliers"
-          value={summary.activeSuppliers}
-          subtitle="Available for orders"
-          icon={<CheckCircle2 className="h-4 w-4" />}
-          tone="success"
-          active={statusFilter === 'Active'}
-          onClick={() =>
-            handleStatusChange(statusFilter === 'Active' ? 'ALL' : 'Active')
-          }
-        />
-        <KpiCard
-          label="Inactive Suppliers"
-          value={summary.inactiveSuppliers}
-          subtitle="Currently disabled"
-          icon={<Ban className="h-4 w-4" />}
-          active={statusFilter === 'Inactive'}
-          onClick={() =>
-            handleStatusChange(statusFilter === 'Inactive' ? 'ALL' : 'Inactive')
-          }
-        />
-        <KpiCard
-          label="Linked Products"
-          value={summary.totalLinkedProducts}
-          subtitle="Catalog items supplied"
-          icon={<Package className="h-4 w-4" />}
-        />
-      </div>
+      {!initialLoaded ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <KpiCard
+            label="Total Suppliers"
+            value={summary.totalSuppliers}
+            subtitle="All registered vendors"
+            icon={<Truck className="h-4 w-4" />}
+            active={statusFilter === 'ALL'}
+            onClick={() => handleStatusChange('ALL')}
+          />
+          <KpiCard
+            label="Active Suppliers"
+            value={summary.activeSuppliers}
+            subtitle="Available for orders"
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            tone="success"
+            active={statusFilter === 'Active'}
+            onClick={() =>
+              handleStatusChange(statusFilter === 'Active' ? 'ALL' : 'Active')
+            }
+          />
+          <KpiCard
+            label="Inactive Suppliers"
+            value={summary.inactiveSuppliers}
+            subtitle="Currently disabled"
+            icon={<Ban className="h-4 w-4" />}
+            active={statusFilter === 'Inactive'}
+            onClick={() =>
+              handleStatusChange(
+                statusFilter === 'Inactive' ? 'ALL' : 'Inactive'
+              )
+            }
+          />
+          <KpiCard
+            label="Linked Products"
+            value={summary.totalLinkedProducts}
+            subtitle="Catalog items supplied"
+            icon={<Package className="h-4 w-4" />}
+          />
+        </div>
+      )}
 
       {/* Suppliers Table Card */}
       <section className="rounded-xl border border-border bg-card overflow-hidden">
@@ -243,10 +265,7 @@ export function SuppliersPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-14 text-sm text-muted-foreground gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Loading suppliers...</span>
-          </div>
+          <TableSkeleton columns={SUPPLIER_TABLE_SKELETON_COLUMNS} rows={5} />
         ) : suppliers.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground mb-3">

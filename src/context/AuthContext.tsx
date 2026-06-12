@@ -34,9 +34,10 @@ function clearStoredSession() {
 /** Provides JWT authentication state, session hydration, heartbeat, and logout actions. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(loadStoredUser);
-  const [isLoading, setIsLoading] = useState<boolean>(() =>
-    Boolean(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN))
-  );
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    const hasToken = Boolean(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN));
+    return hasToken && !loadStoredUser();
+  });
 
   const refreshUser = useCallback(async () => {
     const res = await authApi.me();

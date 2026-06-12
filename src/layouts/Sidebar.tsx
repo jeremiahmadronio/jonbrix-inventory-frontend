@@ -118,7 +118,7 @@ export function Sidebar({
 
       <aside
         className={cn(
-          'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-r border-zinc-200/80 dark:border-zinc-800/80 transition-all duration-200 flex flex-col shrink-0 z-50',
+          'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-r border-zinc-200/80 dark:border-zinc-800/80 transition-[width,transform] duration-200 flex flex-col shrink-0 z-50',
           'fixed inset-y-0 left-0 md:static md:translate-x-0',
           open
             ? 'w-[264px] translate-x-0'

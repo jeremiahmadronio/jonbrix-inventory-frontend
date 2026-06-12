@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PagePlaceholder } from '../components/ui';
 import LoginPage from '../features/auth/LoginPage';
+import InventoryPage from '../features/inventory/InventoryPage';
 import ProductsPage from '../features/products/ProductsPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
 import MainLayout from '../layouts/MainLayout';
@@ -27,10 +28,7 @@ function AppRoutes() {
           path="/mechanics"
           element={<PagePlaceholder title="Services" />}
         />
-        <Route
-          path="/inventory"
-          element={<PagePlaceholder title="Inventory" />}
-        />
+        <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/suppliers" element={<SuppliersPage />} />
         <Route

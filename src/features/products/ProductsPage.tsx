@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Archive,
   Eye,
+  FileSpreadsheet,
   LayoutGrid,
   Loader2,
   Package,
@@ -9,9 +10,15 @@ import {
   Plus,
   Search,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { TablePagination } from '../../components/ui';
+import {
+  CardGridSkeleton,
+  TablePagination,
+  TableSkeleton,
+  type TableSkeletonColumn,
+} from '../../components/ui';
 import {
   categoryApi,
   type CategoryItem,
@@ -23,9 +30,20 @@ import {
 import { cn } from '../../utils/cn';
 import { CategoryFormModal } from './components/CategoryFormModal';
 import { DeleteCategoryModal } from './components/DeleteCategoryModal';
+import { ImportProductsModal } from './components/ImportProductsModal';
 import { ProductActionModal } from './components/ProductActionModal';
 import { ProductDetailsModal } from './components/ProductDetailsModal';
 import { ProductFormModal } from './components/ProductFormModal';
+
+const PRODUCT_TABLE_SKELETON_COLUMNS: TableSkeletonColumn[] = [
+  { header: 'Product', widthClass: 'w-36', twoLines: true },
+  { header: 'Category', widthClass: 'w-24' },
+  { header: 'Supplier', widthClass: 'w-28' },
+  { header: 'Unit Cost', align: 'right', widthClass: 'w-20' },
+  { header: 'Stock', align: 'center', widthClass: 'w-10' },
+  { header: 'Status', align: 'center', widthClass: 'w-16' },
+  { header: 'Actions', align: 'right', widthClass: 'w-24' },
+];
 
 function formatPeso(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', {
@@ -79,6 +97,9 @@ export function ProductsPage() {
     mode: 'archive' | 'trash';
     product: ProductItem | null;
   }>({ open: false, mode: 'archive', product: null });
+
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -191,6 +212,28 @@ export function ProductsPage() {
     setCurrentPage(1);
   };
 
+  const handleDownloadTemplate = async () => {
+    setDownloadingTemplate(true);
+    try {
+      const blob = await productApi.downloadTemplate();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'jonbrix-products-template.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Downloaded CSV template.');
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to download CSV template.'
+      );
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  };
+
   const totalCategoryProducts = categories.reduce(
     (sum, c) => sum + c.productCount,
     0
@@ -218,6 +261,29 @@ export function ProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleDownloadTemplate()}
+            disabled={downloadingTemplate}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-300/80 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {downloadingTemplate ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4" />
+            )}
+            <span>Template</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-xs"
+          >
+            <Upload className="h-4 w-4" />
+            <span>Import CSV</span>
+          </button>
+
           <button
             type="button"
             onClick={() =>
@@ -257,10 +323,7 @@ export function ProductsPage() {
         </div>
 
         {categoriesLoading ? (
-          <div className="flex items-center justify-center py-8 text-sm text-muted-foreground gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Loading categories...</span>
-          </div>
+          <CardGridSkeleton count={5} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {/* All Categories Card */}
@@ -448,10 +511,7 @@ export function ProductsPage() {
         </div>
 
         {productsLoading ? (
-          <div className="flex items-center justify-center py-14 text-sm text-muted-foreground gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Loading products...</span>
-          </div>
+          <TableSkeleton columns={PRODUCT_TABLE_SKELETON_COLUMNS} rows={5} />
         ) : products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground mb-3">
@@ -680,6 +740,16 @@ export function ProductsPage() {
           onEdit={(p) =>
             setProductModal({ open: true, mode: 'edit', product: p })
           }
+        />
+      )}
+
+      {/* Bulk Import CSV Modal */}
+      {importModalOpen && (
+        <ImportProductsModal
+          isOpen={importModalOpen}
+          onClose={() => setImportModalOpen(false)}
+          onSuccess={triggerReloadAll}
+          onDownloadTemplate={handleDownloadTemplate}
         />
       )}
 
