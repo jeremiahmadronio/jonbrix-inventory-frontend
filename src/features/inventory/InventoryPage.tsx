@@ -222,6 +222,68 @@ export function InventoryPage() {
         </button>
       </div>
 
+      {/* Stock Alert Banners */}
+      {initialLoaded && (summary.outOfStock > 0 || summary.lowStock > 0) && (
+        <div className="space-y-2.5">
+          {summary.outOfStock > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                handleStatusChange(stockStatus === 'OUT' ? 'ALL' : 'OUT')
+              }
+              className="w-full text-left flex items-start gap-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/30 px-4 py-3.5 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer"
+            >
+              <AlertTriangle className="h-4.5 w-4.5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-red-800 dark:text-red-300">
+                  Out of Stock Alert
+                </p>
+                <p className="text-xs text-red-700/90 dark:text-red-400/90 mt-0.5">
+                  You have{' '}
+                  <span className="font-bold text-red-800 dark:text-red-300">
+                    {summary.outOfStock}
+                  </span>{' '}
+                  {summary.outOfStock === 1 ? 'product' : 'products'} that{' '}
+                  {summary.outOfStock === 1 ? 'is' : 'are'} currently out of
+                  stock.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-red-700 dark:text-red-400 shrink-0 self-center hidden sm:inline">
+                {stockStatus === 'OUT' ? 'Clear filter' : 'View items'}
+              </span>
+            </button>
+          )}
+
+          {summary.lowStock > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                handleStatusChange(stockStatus === 'LOW' ? 'ALL' : 'LOW')
+              }
+              className="w-full text-left flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-3.5 transition-colors hover:bg-amber-50 dark:hover:bg-amber-950/50 cursor-pointer"
+            >
+              <AlertTriangle className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                  Low Stock Alert
+                </p>
+                <p className="text-xs text-amber-700/90 dark:text-amber-400/90 mt-0.5">
+                  You have{' '}
+                  <span className="font-bold text-amber-800 dark:text-amber-300">
+                    {summary.lowStock}
+                  </span>{' '}
+                  {summary.lowStock === 1 ? 'product' : 'products'} at or below
+                  reorder level.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-amber-700 dark:text-amber-400 shrink-0 self-center hidden sm:inline">
+                {stockStatus === 'LOW' ? 'Clear filter' : 'View items'}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* KPI Summary Cards */}
       {!initialLoaded ? (
         <KpiRowSkeleton count={4} />
