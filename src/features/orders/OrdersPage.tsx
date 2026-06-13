@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
+  Archive,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
   Clock,
+  Eye,
+  Plus,
   RotateCcw,
   Search,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -20,6 +24,7 @@ import {
   orderApi,
   type CustomerReturnRow,
   type OrdersKpiSummary,
+  type PurchaseOrderDetails,
   type PurchaseOrderRow,
   type SupplierReturnRow,
 } from '../../config/api/order.api';
@@ -28,6 +33,15 @@ import {
   type SupplierItem,
 } from '../../config/api/supplier.api';
 import { cn } from '../../utils/cn';
+import { CreateCustomerReturnModal } from './components/CreateCustomerReturnModal';
+import { CreateOrderModal } from './components/CreateOrderModal';
+import { CreateSupplierReturnModal } from './components/CreateSupplierReturnModal';
+import {
+  OrderActionModal,
+  type OrderEntityKind,
+} from './components/OrderActionModal';
+import { OrderDetailsModal } from './components/OrderDetailsModal';
+import { ReturnDetailsModal } from './components/ReturnDetailsModal';
 
 type OrdersTab = 'ORDER_LIST' | 'SUPPLIER_RETURNS' | 'CUSTOMER_RETURNS';
 
@@ -55,6 +69,7 @@ const ORDER_SKELETON_COLUMNS: TableSkeletonColumn[] = [
   { header: 'Expected Delivery', widthClass: 'w-24' },
   { header: 'Total Items', align: 'center', widthClass: 'w-12' },
   { header: 'Status', align: 'center', widthClass: 'w-20' },
+  { header: 'Actions', align: 'right', widthClass: 'w-20' },
 ];
 
 const SUPPLIER_RETURN_SKELETON_COLUMNS: TableSkeletonColumn[] = [
@@ -64,6 +79,7 @@ const SUPPLIER_RETURN_SKELETON_COLUMNS: TableSkeletonColumn[] = [
   { header: 'Total Items', align: 'center', widthClass: 'w-12' },
   { header: 'Reason', widthClass: 'w-44' },
   { header: 'Status', align: 'center', widthClass: 'w-20' },
+  { header: 'Actions', align: 'right', widthClass: 'w-20' },
 ];
 
 const CUSTOMER_RETURN_SKELETON_COLUMNS: TableSkeletonColumn[] = [
@@ -74,6 +90,7 @@ const CUSTOMER_RETURN_SKELETON_COLUMNS: TableSkeletonColumn[] = [
   { header: 'Total Items', align: 'center', widthClass: 'w-12' },
   { header: 'Refund Amount', align: 'right', widthClass: 'w-20' },
   { header: 'Status', align: 'center', widthClass: 'w-20' },
+  { header: 'Actions', align: 'right', widthClass: 'w-20' },
 ];
 
 function formatDate(iso: string | null | undefined): string {
@@ -133,6 +150,30 @@ export function OrdersPage() {
   const [dateTo, setDateTo] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const [createOrderOpen, setCreateOrderOpen] = useState(false);
+  const [createSupplierReturnOpen, setCreateSupplierReturnOpen] =
+    useState(false);
+  const [createCustomerReturnOpen, setCreateCustomerReturnOpen] =
+    useState(false);
+  const [replacementSource, setReplacementSource] =
+    useState<PurchaseOrderDetails | null>(null);
+  const [viewingOrder, setViewingOrder] = useState<PurchaseOrderRow | null>(
+    null
+  );
+  const [viewingReturn, setViewingReturn] = useState<{
+    kind: 'supplier' | 'customer';
+    returnId: number;
+  } | null>(null);
+  const [actionModal, setActionModal] = useState<{
+    open: boolean;
+    mode: 'archive' | 'trash';
+    entityKind: OrderEntityKind;
+    entityId: number;
+    entityCode: string;
+    entitySubtitle: string;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -175,7 +216,7 @@ export function OrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshTick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -237,7 +278,13 @@ export function OrdersPage() {
     dateFrom,
     dateTo,
     debouncedSearch,
+    refreshTick,
   ]);
+
+  const triggerReload = () => {
+    setLoading(true);
+    setRefreshTick((n) => n + 1);
+  };
 
   const switchTab = (nextTab: OrdersTab, nextStatus = 'ALL') => {
     if (nextTab === activeTab && nextStatus === statusFilter) return;
@@ -301,13 +348,39 @@ export function OrdersPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Orders and Return
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Track and manage supplier purchase orders and return records
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Orders and Return
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Track and manage supplier purchase orders and return records
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (activeTab === 'ORDER_LIST') {
+              setReplacementSource(null);
+              setCreateOrderOpen(true);
+            } else if (activeTab === 'SUPPLIER_RETURNS') {
+              setCreateSupplierReturnOpen(true);
+            } else {
+              setCreateCustomerReturnOpen(true);
+            }
+          }}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          <span>
+            {activeTab === 'ORDER_LIST'
+              ? 'New Order'
+              : activeTab === 'SUPPLIER_RETURNS'
+                ? 'New Supplier Return'
+                : 'New Customer Return'}
+          </span>
+        </button>
       </div>
 
       {/* KPI Summary Cards */}
@@ -527,6 +600,7 @@ export function OrdersPage() {
                       <th className="px-5 py-3">Expected Delivery</th>
                       <th className="px-5 py-3 text-center">Total Items</th>
                       <th className="px-5 py-3 text-center">Status</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70 text-sm">
@@ -560,6 +634,55 @@ export function OrdersPage() {
                             {order.status}
                           </span>
                         </td>
+                        <td className="px-5 py-3.5 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setViewingOrder(order)}
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                              title={`View ${order.orderCode}`}
+                              aria-label={`View ${order.orderCode}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'archive',
+                                  entityKind: 'order',
+                                  entityId: order.orderId,
+                                  entityCode: order.orderCode,
+                                  entitySubtitle: order.supplierName,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                              title={`Archive ${order.orderCode}`}
+                              aria-label={`Archive ${order.orderCode}`}
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'trash',
+                                  entityKind: 'order',
+                                  entityId: order.orderId,
+                                  entityCode: order.orderCode,
+                                  entitySubtitle: order.supplierName,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                              title={`Move ${order.orderCode} to trash`}
+                              aria-label={`Move ${order.orderCode} to trash`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -576,6 +699,7 @@ export function OrdersPage() {
                       <th className="px-5 py-3 text-center">Total Items</th>
                       <th className="px-5 py-3">Reason</th>
                       <th className="px-5 py-3 text-center">Status</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70 text-sm">
@@ -609,6 +733,60 @@ export function OrdersPage() {
                             {sr.status}
                           </span>
                         </td>
+                        <td className="px-5 py-3.5 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewingReturn({
+                                  kind: 'supplier',
+                                  returnId: sr.returnId,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                              title={`View ${sr.returnCode}`}
+                              aria-label={`View ${sr.returnCode}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'archive',
+                                  entityKind: 'supplier-return',
+                                  entityId: sr.returnId,
+                                  entityCode: sr.returnCode,
+                                  entitySubtitle: sr.supplierName,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                              title={`Archive ${sr.returnCode}`}
+                              aria-label={`Archive ${sr.returnCode}`}
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'trash',
+                                  entityKind: 'supplier-return',
+                                  entityId: sr.returnId,
+                                  entityCode: sr.returnCode,
+                                  entitySubtitle: sr.supplierName,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                              title={`Move ${sr.returnCode} to trash`}
+                              aria-label={`Move ${sr.returnCode} to trash`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -626,6 +804,7 @@ export function OrdersPage() {
                       <th className="px-5 py-3 text-center">Total Items</th>
                       <th className="px-5 py-3 text-right">Refund Amount</th>
                       <th className="px-5 py-3 text-center">Status</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70 text-sm">
@@ -662,6 +841,60 @@ export function OrdersPage() {
                             {cr.status}
                           </span>
                         </td>
+                        <td className="px-5 py-3.5 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewingReturn({
+                                  kind: 'customer',
+                                  returnId: cr.returnId,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                              title={`View ${cr.rmaNumber}`}
+                              aria-label={`View ${cr.rmaNumber}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'archive',
+                                  entityKind: 'customer-return',
+                                  entityId: cr.returnId,
+                                  entityCode: cr.rmaNumber,
+                                  entitySubtitle: cr.invoiceNumber,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                              title={`Archive ${cr.rmaNumber}`}
+                              aria-label={`Archive ${cr.rmaNumber}`}
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'trash',
+                                  entityKind: 'customer-return',
+                                  entityId: cr.returnId,
+                                  entityCode: cr.rmaNumber,
+                                  entitySubtitle: cr.invoiceNumber,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                              title={`Move ${cr.rmaNumber} to trash`}
+                              aria-label={`Move ${cr.rmaNumber} to trash`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -680,6 +913,86 @@ export function OrdersPage() {
           </>
         )}
       </section>
+
+      {/* Create Purchase Order Modal */}
+      {createOrderOpen && (
+        <CreateOrderModal
+          key={
+            replacementSource
+              ? `replace-${replacementSource.orderId}`
+              : 'create-po'
+          }
+          isOpen={createOrderOpen}
+          suppliers={suppliers}
+          replacementSource={replacementSource}
+          onClose={() => {
+            setCreateOrderOpen(false);
+            setReplacementSource(null);
+          }}
+          onSuccess={triggerReload}
+        />
+      )}
+
+      {/* View Purchase Order Details / Receive / Replacement / Did Not Receive */}
+      {viewingOrder && (
+        <OrderDetailsModal
+          key={`view-order-${viewingOrder.orderId}`}
+          isOpen={true}
+          order={viewingOrder}
+          onClose={() => setViewingOrder(null)}
+          onUpdated={triggerReload}
+          onCreateReplacement={(source) => {
+            setReplacementSource(source);
+            setCreateOrderOpen(true);
+          }}
+        />
+      )}
+
+      {/* Create Supplier Return Modal */}
+      {createSupplierReturnOpen && (
+        <CreateSupplierReturnModal
+          isOpen={createSupplierReturnOpen}
+          suppliers={suppliers}
+          onClose={() => setCreateSupplierReturnOpen(false)}
+          onSuccess={triggerReload}
+        />
+      )}
+
+      {/* Create Customer Return Modal */}
+      {createCustomerReturnOpen && (
+        <CreateCustomerReturnModal
+          isOpen={createCustomerReturnOpen}
+          onClose={() => setCreateCustomerReturnOpen(false)}
+          onSuccess={triggerReload}
+        />
+      )}
+
+      {/* View Supplier / Customer Return Details Modal */}
+      {viewingReturn && (
+        <ReturnDetailsModal
+          key={`view-ret-${viewingReturn.kind}-${viewingReturn.returnId}`}
+          isOpen={true}
+          kind={viewingReturn.kind}
+          returnId={viewingReturn.returnId}
+          onClose={() => setViewingReturn(null)}
+          onUpdated={triggerReload}
+        />
+      )}
+
+      {/* Archive / Trash Confirmation Modal */}
+      {actionModal && actionModal.open && (
+        <OrderActionModal
+          key={`${actionModal.mode}-${actionModal.entityKind}-${actionModal.entityId}`}
+          isOpen={actionModal.open}
+          mode={actionModal.mode}
+          entityKind={actionModal.entityKind}
+          entityId={actionModal.entityId}
+          entityCode={actionModal.entityCode}
+          entitySubtitle={actionModal.entitySubtitle}
+          onClose={() => setActionModal(null)}
+          onSuccess={triggerReload}
+        />
+      )}
     </div>
   );
 }
