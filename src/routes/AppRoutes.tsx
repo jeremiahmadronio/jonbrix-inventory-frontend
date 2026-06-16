@@ -5,6 +5,7 @@ import InventoryPage from '../features/inventory/InventoryPage';
 import MechanicsPage from '../features/mechanics/MechanicsPage';
 import OrdersPage from '../features/orders/OrdersPage';
 import ProductsPage from '../features/products/ProductsPage';
+import SalesPage from '../features/sales/SalesPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
 import MainLayout from '../layouts/MainLayout';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -25,7 +26,7 @@ function AppRoutes() {
           path="/dashboard"
           element={<PagePlaceholder title="Dashboard" />}
         />
-        <Route path="/sales" element={<PagePlaceholder title="Sales" />} />
+        <Route path="/sales" element={<SalesPage />} />
         <Route path="/mechanics" element={<MechanicsPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/products" element={<ProductsPage />} />
