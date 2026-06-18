@@ -4,6 +4,7 @@ import LoginPage from '../features/auth/LoginPage';
 import InventoryPage from '../features/inventory/InventoryPage';
 import MechanicsPage from '../features/mechanics/MechanicsPage';
 import OrdersPage from '../features/orders/OrdersPage';
+import PosTerminalPage from '../features/pos/PosTerminalPage';
 import ProductsPage from '../features/products/ProductsPage';
 import SalesPage from '../features/sales/SalesPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
@@ -14,6 +15,15 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+
+      <Route
+        path="/pos"
+        element={
+          <ProtectedRoute>
+            <PosTerminalPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         element={

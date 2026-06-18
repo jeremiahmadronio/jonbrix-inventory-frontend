@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Banknote,
   CheckCircle2,
@@ -124,6 +125,7 @@ function formatShortDate(value: string | null): string {
 }
 
 function SalesPage() {
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -376,7 +378,7 @@ function SalesPage() {
 
         <button
           type="button"
-          onClick={() => toast.info('POS Terminal coming in the next step.')}
+          onClick={() => navigate('/pos')}
           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
         >
           <Monitor className="h-4 w-4" />
