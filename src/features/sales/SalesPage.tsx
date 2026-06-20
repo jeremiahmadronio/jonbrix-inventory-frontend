@@ -898,10 +898,32 @@ function SalesPage() {
                           <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-foreground">
                             {formatCurrency(shift.totalExpected)}
                           </td>
-                          <td className="py-3.5 px-4 text-right tabular-nums text-foreground">
-                            {shift.actualCount !== null
-                              ? formatCurrency(shift.actualCount)
-                              : '—'}
+                          <td className="py-3.5 px-4 text-right tabular-nums">
+                            {shift.actualCount !== null ? (
+                              (() => {
+                                const diff =
+                                  Math.round(
+                                    (Number(shift.actualCount) -
+                                      Number(shift.totalExpected)) *
+                                      100
+                                  ) / 100;
+                                return (
+                                  <span
+                                    className={
+                                      diff < 0
+                                        ? 'font-semibold text-red-600 dark:text-red-400'
+                                        : diff > 0
+                                          ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                          : 'text-foreground'
+                                    }
+                                  >
+                                    {formatCurrency(shift.actualCount)}
+                                  </span>
+                                );
+                              })()
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-muted-foreground max-w-[200px] truncate">
                             {shift.shiftNotes || '—'}

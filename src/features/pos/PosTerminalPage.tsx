@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import {
   type PosMechanicOption,
 } from '../../config/api/pos.api';
 import type { CashierShiftRow } from '../../config/api/sales.api';
+import AssignServiceModal from './components/AssignServiceModal';
 import CloseShiftModal from './components/CloseShiftModal';
 import ConfirmSaleModal from './components/ConfirmSaleModal';
 import PosReceiptModal from './components/PosReceiptModal';
@@ -36,6 +37,7 @@ interface CartItem {
   product: PosCatalogItem;
   quantity: number;
   mechanicId: number | null;
+  customPrice?: number;
 }
 
 interface HeldOrder {
@@ -87,6 +89,8 @@ function PosTerminalPage() {
   // Checkout state
   const [customerName, setCustomerName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
+  const [contactError, setContactError] = useState(false);
+  const contactInputRef = useRef<HTMLInputElement | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<
     'Cash' | 'GCash' | 'PayMaya'
@@ -98,6 +102,9 @@ function PosTerminalPage() {
   const [startShiftOpen, setStartShiftOpen] = useState(false);
   const [closeShiftOpen, setCloseShiftOpen] = useState(false);
   const [confirmSaleOpen, setConfirmSaleOpen] = useState(false);
+  const [pendingService, setPendingService] = useState<PosCatalogItem | null>(
+    null
+  );
   const [receipt, setReceipt] = useState<PosCheckoutReceipt | null>(null);
   const [heldOrders, setHeldOrders] = useState<HeldOrder[]>(loadHeldOrders);
   const [heldModalOpen, setHeldModalOpen] = useState(false);
@@ -165,11 +172,11 @@ function PosTerminalPage() {
     };
   }, []);
 
-  // Derived filter options
+  // Derived filter options (physical products only)
   const categoryOptions = useMemo(() => {
     const names = new Set<string>();
     for (const item of catalog) {
-      if (item.categoryName) names.add(item.categoryName);
+      if (!item.isService && item.categoryName) names.add(item.categoryName);
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   }, [catalog]);
@@ -177,7 +184,7 @@ function PosTerminalPage() {
   const supplierOptions = useMemo(() => {
     const names = new Set<string>();
     for (const item of catalog) {
-      if (item.supplierName && item.supplierName !== '—') {
+      if (!item.isService && item.supplierName && item.supplierName !== '—') {
         names.add(item.supplierName);
       }
     }
@@ -190,12 +197,14 @@ function PosTerminalPage() {
       if (catalogMode === 'products' && item.isService) return false;
       if (catalogMode === 'services' && !item.isService) return false;
       if (
+        catalogMode === 'products' &&
         selectedCategory !== 'ALL' &&
         item.categoryName !== selectedCategory
       ) {
         return false;
       }
       if (
+        catalogMode === 'products' &&
         selectedSupplier !== 'ALL' &&
         item.supplierName !== selectedSupplier
       ) {
@@ -213,7 +222,9 @@ function PosTerminalPage() {
   const subtotal = useMemo(
     () =>
       cart.reduce(
-        (sum, item) => sum + Number(item.product.posPrice) * item.quantity,
+        (sum, item) =>
+          sum +
+          (item.customPrice ?? Number(item.product.posPrice)) * item.quantity,
         0
       ),
     [cart]
@@ -238,15 +249,21 @@ function PosTerminalPage() {
 
   // Cart actions
   const addToCart = (item: PosCatalogItem) => {
-    if (!item.isService && item.stockQuantity <= 0) {
+    if (item.isService) {
+      setPendingService(item);
+      return;
+    }
+    if (item.stockQuantity <= 0) {
       toast.error(`${item.productName} is out of stock.`);
       return;
     }
 
     setCart((prev) => {
-      const existing = prev.find((c) => c.product.productId === item.productId);
+      const existing = prev.find(
+        (c) => !c.product.isService && c.product.productId === item.productId
+      );
       if (existing) {
-        if (!item.isService && existing.quantity >= item.stockQuantity) {
+        if (existing.quantity >= item.stockQuantity) {
           toast.error(
             `Only ${item.stockQuantity} in stock for ${item.productName}.`
           );
@@ -264,10 +281,33 @@ function PosTerminalPage() {
           cartId: `${item.productId}-${Date.now()}`,
           product: item,
           quantity: 1,
-          mechanicId:
-            item.isService && mechanics.length > 0
-              ? mechanics[0].mechanicId
-              : null,
+          mechanicId: null,
+        },
+      ];
+    });
+  };
+
+  const addServiceToCart = (
+    service: PosCatalogItem,
+    mechanicId: number,
+    customPrice: number
+  ) => {
+    const cartKey = `${service.productId}-${mechanicId}-${customPrice}`;
+    setCart((prev) => {
+      const existing = prev.find((c) => c.cartId === cartKey);
+      if (existing) {
+        return prev.map((c) =>
+          c.cartId === cartKey ? { ...c, quantity: c.quantity + 1 } : c
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartId: cartKey,
+          product: service,
+          quantity: 1,
+          mechanicId,
+          customPrice,
         },
       ];
     });
@@ -381,6 +421,14 @@ function PosTerminalPage() {
       toast.error('Add at least one item to checkout.');
       return;
     }
+    const cleanContact = contactNumber.trim();
+    if (!/^09\d{9}$/.test(cleanContact)) {
+      setContactError(true);
+      contactInputRef.current?.focus();
+      toast.error('Please enter a valid 11-digit contact number (09XXXXXXXXX).');
+      return;
+    }
+    setContactError(false);
     if (paymentMethod === 'Cash' && amountTendered < grandTotal) {
       toast.error('Amount tendered is less than the grand total.');
       return;
@@ -401,6 +449,7 @@ function PosTerminalPage() {
         items: cart.map((c) => ({
           productId: c.product.productId,
           quantity: c.quantity,
+          customPrice: c.customPrice,
           mechanicId: c.mechanicId,
         })),
       });
@@ -434,7 +483,11 @@ function PosTerminalPage() {
           <div className="inline-flex items-center rounded-lg border border-border bg-zinc-50 dark:bg-zinc-900 p-0.5">
             <button
               type="button"
-              onClick={() => setCatalogMode('products')}
+              onClick={() => {
+                setCatalogMode('products');
+                setSelectedCategory('ALL');
+                setSelectedSupplier('ALL');
+              }}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                 catalogMode === 'products'
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
@@ -445,7 +498,11 @@ function PosTerminalPage() {
             </button>
             <button
               type="button"
-              onClick={() => setCatalogMode('services')}
+              onClick={() => {
+                setCatalogMode('services');
+                setSelectedCategory('ALL');
+                setSelectedSupplier('ALL');
+              }}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                 catalogMode === 'services'
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
@@ -463,7 +520,11 @@ function PosTerminalPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search product or SKU..."
+              placeholder={
+                catalogMode === 'services'
+                  ? 'Search service or code...'
+                  : 'Search product or SKU...'
+              }
               className="h-9 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 pl-9 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors"
             />
             {searchTerm && (
@@ -478,39 +539,43 @@ function PosTerminalPage() {
             )}
           </div>
 
-          {/* Category Filter */}
-          <div className="relative w-44">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-xs font-semibold uppercase tracking-wider text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
-            >
-              <option value="ALL">All Categories</option>
-              {categoryOptions.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          </div>
+          {catalogMode === 'products' && (
+            <>
+              {/* Category Filter */}
+              <div className="relative w-44">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
+                >
+                  <option value="ALL">All Categories</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              </div>
 
-          {/* Supplier Filter */}
-          <div className="relative w-44">
-            <select
-              value={selectedSupplier}
-              onChange={(e) => setSelectedSupplier(e.target.value)}
-              className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-xs font-semibold uppercase tracking-wider text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
-            >
-              <option value="ALL">All Suppliers</option>
-              {supplierOptions.map((sup) => (
-                <option key={sup} value={sup}>
-                  {sup}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          </div>
+              {/* Supplier Filter */}
+              <div className="relative w-44">
+                <select
+                  value={selectedSupplier}
+                  onChange={(e) => setSelectedSupplier(e.target.value)}
+                  className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
+                >
+                  <option value="ALL">All Suppliers</option>
+                  {supplierOptions.map((sup) => (
+                    <option key={sup} value={sup}>
+                      {sup}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Product List Table */}
@@ -524,20 +589,31 @@ function PosTerminalPage() {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10 bg-zinc-50/95 dark:bg-zinc-900/95 backdrop-blur-xs border-b border-border">
-                <tr className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="py-2.5 px-4">Product Details</th>
-                  <th className="py-2.5 px-4">Category</th>
-                  <th className="py-2.5 px-4 hidden xl:table-cell">Supplier</th>
-                  <th className="py-2.5 px-4 text-center">Stock</th>
-                  <th className="py-2.5 px-4 text-right">Price</th>
-                  <th className="py-2.5 px-4 text-right w-14"></th>
-                </tr>
+                {catalogMode === 'services' ? (
+                  <tr className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="py-2.5 px-4">Service Code</th>
+                    <th className="py-2.5 px-4">Service Name</th>
+                    <th className="py-2.5 px-4 text-right">Default Fee</th>
+                    <th className="py-2.5 px-4 text-right w-16">Action</th>
+                  </tr>
+                ) : (
+                  <tr className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="py-2.5 px-4">Product Details</th>
+                    <th className="py-2.5 px-4">Category</th>
+                    <th className="py-2.5 px-4 hidden xl:table-cell">
+                      Supplier
+                    </th>
+                    <th className="py-2.5 px-4 text-center">Stock</th>
+                    <th className="py-2.5 px-4 text-right">Price</th>
+                    <th className="py-2.5 px-4 text-right w-14"></th>
+                  </tr>
+                )}
               </thead>
               <tbody className="divide-y divide-border text-sm">
                 {filteredCatalog.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={catalogMode === 'services' ? 4 : 6}
                       className="py-16 px-4 text-center text-muted-foreground"
                     >
                       <p className="text-sm font-medium text-foreground">
@@ -545,13 +621,47 @@ function PosTerminalPage() {
                         found
                       </p>
                       <p className="text-xs mt-1">
-                        Try clearing your search or category filter.
+                        {catalogMode === 'services'
+                          ? 'Add services in Services → Service Catalog to see them here.'
+                          : 'Try clearing your search or category filter.'}
                       </p>
                     </td>
                   </tr>
+                ) : catalogMode === 'services' ? (
+                  filteredCatalog.map((item) => (
+                    <tr
+                      key={item.productId}
+                      onClick={() => addToCart(item)}
+                      className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4 text-[15px] font-normal tabular-nums text-foreground whitespace-nowrap">
+                        {item.sku}
+                      </td>
+                      <td className="py-3.5 px-4 text-[15px] font-normal text-foreground">
+                        {item.productName}
+                      </td>
+                      <td className="py-3.5 px-4 text-right text-[15px] font-normal tabular-nums text-foreground">
+                        {formatCurrency(item.posPrice)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToCart(item);
+                          }}
+                          title={`Assign ${item.productName}`}
+                          aria-label={`Assign ${item.productName}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-zinc-900 text-foreground hover:bg-zinc-900 hover:text-white dark:hover:bg-zinc-100 dark:hover:text-zinc-900 transition-colors cursor-pointer"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
                 ) : (
                   filteredCatalog.map((item) => {
-                    const outOfStock = !item.isService && item.stockQuantity <= 0;
+                    const outOfStock = item.stockQuantity <= 0;
                     return (
                       <tr
                         key={item.productId}
@@ -562,41 +672,35 @@ function PosTerminalPage() {
                             : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/50 cursor-pointer'
                         }`}
                       >
-                        <td className="py-3 px-4">
-                          <p className="font-semibold text-foreground">
+                        <td className="py-3.5 px-4">
+                          <p className="text-[15px] font-normal text-foreground">
                             {item.productName}
                           </p>
-                          <p className="text-xs text-muted-foreground tabular-nums">
+                          <p className="text-xs font-normal text-muted-foreground tabular-nums">
                             {item.sku}
                           </p>
                         </td>
-                        <td className="py-3 px-4 text-xs uppercase tracking-wide text-muted-foreground">
+                        <td className="py-3.5 px-4 text-[15px] font-normal text-foreground">
                           {item.categoryName}
                         </td>
-                        <td className="py-3 px-4 text-xs text-muted-foreground hidden xl:table-cell truncate max-w-[180px]">
+                        <td className="py-3.5 px-4 text-[15px] font-normal text-foreground hidden xl:table-cell truncate max-w-[180px]">
                           {item.supplierName}
                         </td>
-                        <td className="py-3 px-4 text-center">
-                          {item.isService ? (
-                            <span className="text-xs font-medium text-muted-foreground">
-                              Service
-                            </span>
-                          ) : (
-                            <span
-                              className={`text-sm font-semibold tabular-nums ${
-                                outOfStock
-                                  ? 'text-red-600 dark:text-red-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                              }`}
-                            >
-                              {item.stockQuantity}
-                            </span>
-                          )}
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`text-[15px] font-normal tabular-nums ${
+                              outOfStock
+                                ? 'text-red-600 dark:text-red-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {item.stockQuantity}
+                          </span>
                         </td>
-                        <td className="py-3 px-4 text-right font-semibold tabular-nums text-foreground">
+                        <td className="py-3.5 px-4 text-right text-[15px] font-normal tabular-nums text-foreground">
                           {formatCurrency(item.posPrice)}
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3.5 px-4 text-right">
                           <button
                             type="button"
                             disabled={outOfStock}
@@ -604,10 +708,10 @@ function PosTerminalPage() {
                               e.stopPropagation();
                               addToCart(item);
                             }}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-white dark:bg-zinc-900 text-foreground hover:bg-zinc-900 hover:text-white dark:hover:bg-zinc-100 dark:hover:text-zinc-900 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-zinc-900 text-foreground hover:bg-zinc-900 hover:text-white dark:hover:bg-zinc-100 dark:hover:text-zinc-900 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label={`Add ${item.productName}`}
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-4 w-4" />
                           </button>
                         </td>
                       </tr>
@@ -621,7 +725,7 @@ function PosTerminalPage() {
       </div>
 
       {/* RIGHT PANEL: Checkout & Keypad */}
-      <div className="w-full lg:w-[400px] xl:w-[430px] border-t lg:border-t-0 lg:border-l border-border bg-card flex flex-col shrink-0 min-h-0 overflow-hidden">
+      <div className="w-full lg:w-[480px] xl:w-[540px] border-t lg:border-t-0 lg:border-l border-border bg-card flex flex-col shrink-0 min-h-0 overflow-hidden">
         {/* Checkout Header */}
         <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
           <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
@@ -671,33 +775,53 @@ function PosTerminalPage() {
         </div>
 
         {/* Customer Info */}
-        <div className="px-3.5 py-2 border-b border-border grid grid-cols-2 gap-2 shrink-0">
+        <div className="px-4 py-2 border-b border-border grid grid-cols-2 gap-2.5 shrink-0">
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">
-              Customer Name
-            </label>
+            <div className="flex items-center justify-between mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Customer Name (Optional)
+              </label>
+              <span className="text-[10px] tabular-nums text-muted-foreground">
+                {customerName.length}/80
+              </span>
+            </div>
             <input
               type="text"
               value={customerName}
-              maxLength={120}
+              maxLength={80}
               onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Enter customer name (optional)"
+              placeholder="Enter customer name"
               className="h-8 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500"
             />
           </div>
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">
-              Contact Number
-            </label>
+            <div className="flex items-center justify-between mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Contact Number <span className="text-red-500">*</span>
+              </label>
+              <span className="text-[10px] tabular-nums text-muted-foreground">
+                {contactNumber.length}/11
+              </span>
+            </div>
             <input
+              ref={contactInputRef}
               type="text"
               value={contactNumber}
               maxLength={11}
-              onChange={(e) =>
-                setContactNumber(e.target.value.replace(/\D/g, ''))
-              }
+              required
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '');
+                setContactNumber(digits);
+                if (contactError && /^09\d{9}$/.test(digits)) {
+                  setContactError(false);
+                }
+              }}
               placeholder="09XXXXXXXXX"
-              className="h-8 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-xs tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500"
+              className={`h-8 w-full rounded-lg border bg-white dark:bg-zinc-900 px-2.5 text-xs tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors ${
+                contactError
+                  ? 'border-red-500 dark:border-red-500 focus:border-red-500 dark:focus:border-red-500'
+                  : 'border-border focus:border-zinc-400 dark:focus:border-zinc-500'
+              }`}
             />
           </div>
         </div>
@@ -723,7 +847,10 @@ function PosTerminalPage() {
                       {item.product.productName}
                     </p>
                     <p className="text-[11px] text-muted-foreground tabular-nums">
-                      {formatCurrency(item.product.posPrice)} each
+                      {formatCurrency(
+                        item.customPrice ?? Number(item.product.posPrice)
+                      )}{' '}
+                      each
                     </p>
                   </div>
                   <button
@@ -782,7 +909,8 @@ function PosTerminalPage() {
 
                   <span className="text-xs font-bold tabular-nums text-foreground">
                     {formatCurrency(
-                      Number(item.product.posPrice) * item.quantity
+                      (item.customPrice ?? Number(item.product.posPrice)) *
+                        item.quantity
                     )}
                   </span>
                 </div>
@@ -792,7 +920,7 @@ function PosTerminalPage() {
         </div>
 
         {/* Totals & Payment Controls */}
-        <div className="border-t border-border px-3.5 py-2.5 space-y-2 bg-zinc-50/40 dark:bg-zinc-900/30 shrink-0">
+        <div className="border-t border-border px-4 py-2 space-y-1.5 bg-zinc-50/40 dark:bg-zinc-900/30 shrink-0">
           {/* Totals */}
           <div className="space-y-0.5 text-xs">
             <div className="flex justify-between text-muted-foreground">
@@ -992,17 +1120,20 @@ function PosTerminalPage() {
         customerName={customerName.trim() || 'Walk-in Customer'}
         contactNumber={contactNumber.trim()}
         paymentMethod={paymentMethod}
-        items={cart.map((c) => ({
-          cartId: c.cartId,
-          productName: c.product.productName,
-          sku: c.product.sku,
-          quantity: c.quantity,
-          unitPrice: Number(c.product.posPrice),
-          lineTotal: Number(c.product.posPrice) * c.quantity,
-          mechanicName:
-            mechanics.find((m) => m.mechanicId === c.mechanicId)?.fullName ??
-            null,
-        }))}
+        items={cart.map((c) => {
+          const unitPrice = c.customPrice ?? Number(c.product.posPrice);
+          return {
+            cartId: c.cartId,
+            productName: c.product.productName,
+            sku: c.product.sku,
+            quantity: c.quantity,
+            unitPrice,
+            lineTotal: unitPrice * c.quantity,
+            mechanicName:
+              mechanics.find((m) => m.mechanicId === c.mechanicId)?.fullName ??
+              null,
+          };
+        })}
         subtotal={subtotal}
         taxRate={DEFAULT_TAX_RATE}
         taxAmount={taxAmount}
@@ -1012,6 +1143,17 @@ function PosTerminalPage() {
         onClose={() => setConfirmSaleOpen(false)}
         onConfirm={() => void handleConfirmCompleteSale()}
       />
+
+      {/* Assign Service Modal */}
+      {pendingService && (
+        <AssignServiceModal
+          key={pendingService.productId}
+          service={pendingService}
+          mechanics={mechanics}
+          onClose={() => setPendingService(null)}
+          onConfirm={addServiceToCart}
+        />
+      )}
 
       {/* Receipt Modal */}
       <PosReceiptModal
