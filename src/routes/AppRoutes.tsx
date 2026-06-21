@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PagePlaceholder } from '../components/ui';
+import ArchivePage from '../features/archive/ArchivePage';
 import LoginPage from '../features/auth/LoginPage';
 import DashboardPage from '../features/dashboard/DashboardPage';
 import InventoryPage from '../features/inventory/InventoryPage';
@@ -49,7 +50,7 @@ function AppRoutes() {
           element={<PagePlaceholder title="Stock Prediction" />}
         />
         <Route path="/reports" element={<PagePlaceholder title="Reports" />} />
-        <Route path="/archive" element={<PagePlaceholder title="Archive" />} />
+        <Route path="/archive" element={<ArchivePage />} />
         <Route
           path="/users"
           element={<PagePlaceholder title="Users & Roles" />}
