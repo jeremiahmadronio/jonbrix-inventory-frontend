@@ -215,7 +215,7 @@ export function InventoryPage() {
         <button
           type="button"
           onClick={() => setBulkModalOpen(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           <span>Bulk Adjust / Restock</span>
