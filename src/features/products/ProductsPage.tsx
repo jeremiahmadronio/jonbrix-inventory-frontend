@@ -38,7 +38,8 @@ import { ProductDetailsModal } from './components/ProductDetailsModal';
 import { ProductFormModal } from './components/ProductFormModal';
 
 const PRODUCT_TABLE_SKELETON_COLUMNS: TableSkeletonColumn[] = [
-  { header: 'Product', widthClass: 'w-36', twoLines: true },
+  { header: 'SKU', widthClass: 'w-28' },
+  { header: 'Product', widthClass: 'w-36' },
   { header: 'Category', widthClass: 'w-24' },
   { header: 'Supplier', widthClass: 'w-28' },
   { header: 'Unit Cost', align: 'right', widthClass: 'w-20' },
@@ -529,6 +530,7 @@ export function ProductsPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-5 py-3">SKU</th>
                     <th className="px-5 py-3">Product</th>
                     <th className="px-5 py-3">Category</th>
                     <th className="px-5 py-3">Supplier</th>
@@ -548,12 +550,12 @@ export function ProductsPage() {
                         key={product.productId}
                         className="hover:bg-muted/30 transition-colors"
                       >
+                        <td className="whitespace-nowrap px-5 py-3.5 text-sm font-medium tabular-nums text-foreground">
+                          {product.sku}
+                        </td>
                         <td className="px-5 py-3.5">
                           <p className="text-sm font-medium text-foreground">
                             {product.productName}
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                            {product.sku}
                           </p>
                         </td>
                         <td className="px-5 py-3.5 text-sm text-foreground">

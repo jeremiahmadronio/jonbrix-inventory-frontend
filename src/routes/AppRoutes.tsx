@@ -10,6 +10,7 @@ import PosTerminalPage from '../features/pos/PosTerminalPage';
 import ProductsPage from '../features/products/ProductsPage';
 import SalesPage from '../features/sales/SalesPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
+import UserManagementPage from '../features/users/UserManagementPage';
 import MainLayout from '../layouts/MainLayout';
 import { ProtectedRoute } from './ProtectedRoute';
 
@@ -51,10 +52,7 @@ function AppRoutes() {
         />
         <Route path="/reports" element={<PagePlaceholder title="Reports" />} />
         <Route path="/archive" element={<ArchivePage />} />
-        <Route
-          path="/users"
-          element={<PagePlaceholder title="Users & Roles" />}
-        />
+        <Route path="/users" element={<UserManagementPage />} />
         <Route
           path="/audit-log"
           element={<PagePlaceholder title="Audit Log" />}

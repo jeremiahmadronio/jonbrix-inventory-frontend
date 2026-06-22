@@ -44,7 +44,8 @@ const EMPTY_SUMMARY: InventoryPageSummary = {
 };
 
 const INVENTORY_TABLE_SKELETON_COLUMNS: TableSkeletonColumn[] = [
-  { header: 'Product', widthClass: 'w-40', twoLines: true },
+  { header: 'SKU', widthClass: 'w-28' },
+  { header: 'Product', widthClass: 'w-40' },
   { header: 'Category', widthClass: 'w-28' },
   { header: 'Stock', align: 'center', widthClass: 'w-12' },
   { header: 'Reorder Level', align: 'center', widthClass: 'w-12' },
@@ -416,6 +417,7 @@ export function InventoryPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-5 py-3">SKU</th>
                     <th className="px-5 py-3">Product</th>
                     <th className="px-5 py-3">Category</th>
                     <th className="px-5 py-3 text-center">Stock</th>
@@ -430,12 +432,12 @@ export function InventoryPage() {
                       key={item.inventoryId}
                       className="hover:bg-muted/30 transition-colors"
                     >
+                      <td className="whitespace-nowrap px-5 py-3.5 text-sm font-medium tabular-nums text-foreground">
+                        {item.sku}
+                      </td>
                       <td className="px-5 py-3.5">
                         <p className="text-sm font-medium text-foreground">
                           {item.productName}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                          {item.sku}
                         </p>
                       </td>
                       <td className="px-5 py-3.5 text-sm text-foreground">
