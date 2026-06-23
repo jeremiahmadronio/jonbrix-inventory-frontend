@@ -53,45 +53,8 @@ const EMPTY_OVERVIEW: DashboardOverview = {
   last15DaysSales: [],
   stockAlerts: [],
   recentActivities: [],
+  topSellingProducts: [],
 };
-
-const TOP_SELLING_PRODUCTS = [
-  {
-    name: 'Spyder Reboot Full-Face Helmet (Matte Black)',
-    revenue: 255135,
-    unitsSold: 73,
-    currentStock: 8,
-    status: 'Normal',
-  },
-  {
-    name: 'RCB A2 Series Rear Shock 330mm',
-    revenue: 183750,
-    unitsSold: 75,
-    currentStock: 10,
-    status: 'Normal',
-  },
-  {
-    name: 'IRC Exato 100/80-14 Tubeless Tire',
-    revenue: 119000,
-    unitsSold: 68,
-    currentStock: 15,
-    status: 'Normal',
-  },
-  {
-    name: 'RCB 220mm Floating Front Brake Disc',
-    revenue: 100800,
-    unitsSold: 48,
-    currentStock: 0,
-    status: 'Critical',
-  },
-  {
-    name: 'Corsa Cross S 90/90-14 Tubeless Tire',
-    revenue: 96380,
-    unitsSold: 61,
-    currentStock: 20,
-    status: 'Normal',
-  },
-] as const;
 
 function formatCurrency(amount: number): string {
   return `₱${Number(amount || 0).toLocaleString('en-PH', {
@@ -248,11 +211,7 @@ function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (USE_MOCK_CHART_DATA) return;
-    if (forecastRange === '7d') {
-      setChartLoading(false);
-      return;
-    }
+    if (USE_MOCK_CHART_DATA || forecastRange === '7d') return;
     let cancelled = false;
     const loadPerf = async () => {
       try {
@@ -595,9 +554,13 @@ function DashboardPage() {
               <h2 className="text-base font-semibold tracking-tight text-foreground">
                 Top Selling Products
               </h2>
-              <span className="text-xs text-muted-foreground">
-                Placeholder data
-              </span>
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:text-muted-foreground transition-colors"
+              >
+                <span>View products</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
 
             <div className="overflow-x-auto">
@@ -612,38 +575,59 @@ function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {TOP_SELLING_PRODUCTS.map((product) => (
-                    <tr key={product.name} className="text-sm">
-                      <td className="px-5 py-4 font-medium text-foreground">
-                        <p
-                          className="max-w-[260px] line-clamp-2 break-words"
-                          title={product.name}
-                        >
-                          {product.name}
-                        </p>
-                      </td>
-                      <td className="px-5 py-4 tabular-nums text-foreground">
-                        {formatCurrency(product.revenue)}
-                      </td>
-                      <td className="px-5 py-4 tabular-nums text-muted-foreground">
-                        {product.unitsSold}
-                      </td>
-                      <td className="px-5 py-4 tabular-nums text-muted-foreground">
-                        {product.currentStock}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                            product.status === 'Critical'
-                              ? 'bg-red-50 dark:bg-red-950/50 border-red-200/80 dark:border-red-900/60 text-red-700 dark:text-red-400'
-                              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
-                          }`}
-                        >
-                          {product.status}
-                        </span>
+                  {loading ? (
+                    Array.from({ length: 4 }).map((_, idx) => (
+                      <tr key={idx}>
+                        <td colSpan={5} className="px-5 py-3">
+                          <Skeleton className="h-6 w-full rounded-md" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : overview.topSellingProducts.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-5 py-10 text-center text-xs text-muted-foreground"
+                      >
+                        No product sales recorded yet.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    overview.topSellingProducts.map((product) => (
+                      <tr key={product.productId} className="text-sm">
+                        <td className="px-5 py-4 font-medium text-foreground">
+                          <p
+                            className="max-w-[260px] line-clamp-2 break-words"
+                            title={product.productName}
+                          >
+                            {product.productName}
+                          </p>
+                        </td>
+                        <td className="px-5 py-4 tabular-nums text-foreground">
+                          {formatCurrency(product.revenue)}
+                        </td>
+                        <td className="px-5 py-4 tabular-nums text-muted-foreground">
+                          {product.unitsSold}
+                        </td>
+                        <td className="px-5 py-4 tabular-nums text-muted-foreground">
+                          {product.currentStock}
+                        </td>
+                        <td className="px-5 py-4">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                              product.status === 'Out of Stock'
+                                ? 'bg-red-50 dark:bg-red-950/50 border-red-200/80 dark:border-red-900/60 text-red-700 dark:text-red-400'
+                                : product.status === 'Low Stock'
+                                  ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200/80 dark:border-amber-900/60 text-amber-700 dark:text-amber-400'
+                                  : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+                            }`}
+                          >
+                            {product.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

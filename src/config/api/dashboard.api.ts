@@ -25,6 +25,16 @@ export interface RecentActivityItem {
   createdAt: string;
 }
 
+export interface TopSellingProductItem {
+  productId: number;
+  productName: string;
+  sku: string;
+  revenue: number;
+  unitsSold: number;
+  currentStock: number;
+  status: 'Out of Stock' | 'Low Stock' | 'Normal' | string;
+}
+
 export interface DashboardOverview {
   todaySalesRevenue: number;
   todayTransactions: number;
@@ -38,6 +48,7 @@ export interface DashboardOverview {
   last15DaysSales: DailySalesPoint[];
   stockAlerts: StockAlertItem[];
   recentActivities: RecentActivityItem[];
+  topSellingProducts: TopSellingProductItem[];
 }
 
 export const dashboardApi = {
