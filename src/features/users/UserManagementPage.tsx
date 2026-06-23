@@ -175,6 +175,16 @@ const ROLE_PERMISSION_MODULES = [
       { id: 'manage-permissions', name: 'Manage role permissions' },
     ],
   },
+  {
+    id: 'audit-log',
+    name: 'Audit Log',
+    actions: [
+      { id: 'view-audit-log', name: 'View activity log' },
+      { id: 'filter-audit-log', name: 'Filter activity log' },
+      { id: 'export-audit-log', name: 'Export activity log' },
+      { id: 'view-critical-actions', name: 'View critical actions' },
+    ],
+  },
 ];
 
 function makeRolePermissions(
