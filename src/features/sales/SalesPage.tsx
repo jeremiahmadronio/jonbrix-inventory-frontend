@@ -26,7 +26,6 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import {
-  DateRangePicker,
   KpiCard,
   KpiRowSkeleton,
   Skeleton,
@@ -44,6 +43,7 @@ import {
   type SalesSummary,
 } from '../../config/api/sales.api';
 import { useTheme } from '../../hooks/useTheme';
+import ProcessReturnModal from './components/ProcessReturnModal';
 import SaleDetailsModal from './components/SaleDetailsModal';
 
 type SalesTab = 'transactions' | 'cashier-logs';
@@ -151,7 +151,13 @@ function SalesPage() {
   const [salesStatus, setSalesStatus] = useState('ALL');
   const [salesDateFrom, setSalesDateFrom] = useState('');
   const [salesDateTo, setSalesDateTo] = useState('');
+  const [appliedSalesDateFrom, setAppliedSalesDateFrom] = useState('');
+  const [appliedSalesDateTo, setAppliedSalesDateTo] = useState('');
   const [viewingInvoiceId, setViewingInvoiceId] = useState<number | null>(null);
+  const [returningInvoiceId, setReturningInvoiceId] = useState<number | null>(
+    null
+  );
+  const [salesRefreshTick, setSalesRefreshTick] = useState(0);
 
   // Cashier Logs state
   const [shiftSummary, setShiftSummary] =
@@ -165,6 +171,8 @@ function SalesPage() {
   const [shiftStatus, setShiftStatus] = useState('ALL');
   const [shiftDateFrom, setShiftDateFrom] = useState('');
   const [shiftDateTo, setShiftDateTo] = useState('');
+  const [appliedShiftDateFrom, setAppliedShiftDateFrom] = useState('');
+  const [appliedShiftDateTo, setAppliedShiftDateTo] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -193,7 +201,7 @@ function SalesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [salesRefreshTick]);
 
   // Load sales performance chart
   useEffect(() => {
@@ -226,8 +234,8 @@ function SalesPage() {
           page: salesPage,
           size: salesPageSize,
           status: salesStatus,
-          fromDate: salesDateFrom || undefined,
-          toDate: salesDateTo || undefined,
+          fromDate: appliedSalesDateFrom || undefined,
+          toDate: appliedSalesDateTo || undefined,
           search: debouncedSalesSearch || undefined,
         });
         if (!cancelled && res.data) {
@@ -249,9 +257,10 @@ function SalesPage() {
     salesPage,
     salesPageSize,
     salesStatus,
-    salesDateFrom,
-    salesDateTo,
+    appliedSalesDateFrom,
+    appliedSalesDateTo,
     debouncedSalesSearch,
+    salesRefreshTick,
   ]);
 
   // Load cashier logs summary + shifts when tab active
@@ -285,8 +294,8 @@ function SalesPage() {
           page: shiftsPage,
           size: shiftsPageSize,
           status: shiftStatus,
-          fromDate: shiftDateFrom || undefined,
-          toDate: shiftDateTo || undefined,
+          fromDate: appliedShiftDateFrom || undefined,
+          toDate: appliedShiftDateTo || undefined,
         });
         if (!cancelled && res.data) {
           setShifts(res.data.items);
@@ -307,8 +316,8 @@ function SalesPage() {
     shiftsPage,
     shiftsPageSize,
     shiftStatus,
-    shiftDateFrom,
-    shiftDateTo,
+    appliedShiftDateFrom,
+    appliedShiftDateTo,
   ]);
 
   const handleTabChange = (next: SalesTab) => {
@@ -329,6 +338,104 @@ function SalesPage() {
     setSalesLoading(true);
     setSalesStatus(next);
     setSalesPage(1);
+  };
+
+  const handleSalesStartDateChange = (nextFrom: string) => {
+    setSalesDateFrom(nextFrom);
+    if (nextFrom && salesDateTo) {
+      setSalesLoading(true);
+      setAppliedSalesDateFrom(nextFrom);
+      setAppliedSalesDateTo(salesDateTo);
+      setSalesPage(1);
+    } else if (
+      !nextFrom &&
+      !salesDateTo &&
+      (appliedSalesDateFrom || appliedSalesDateTo)
+    ) {
+      setSalesLoading(true);
+      setAppliedSalesDateFrom('');
+      setAppliedSalesDateTo('');
+      setSalesPage(1);
+    }
+  };
+
+  const handleSalesEndDateChange = (nextTo: string) => {
+    setSalesDateTo(nextTo);
+    if (salesDateFrom && nextTo) {
+      setSalesLoading(true);
+      setAppliedSalesDateFrom(salesDateFrom);
+      setAppliedSalesDateTo(nextTo);
+      setSalesPage(1);
+    } else if (
+      !salesDateFrom &&
+      !nextTo &&
+      (appliedSalesDateFrom || appliedSalesDateTo)
+    ) {
+      setSalesLoading(true);
+      setAppliedSalesDateFrom('');
+      setAppliedSalesDateTo('');
+      setSalesPage(1);
+    }
+  };
+
+  const resetSalesFilters = () => {
+    setSalesLoading(true);
+    setSalesSearch('');
+    setDebouncedSalesSearch('');
+    setSalesStatus('ALL');
+    setSalesDateFrom('');
+    setSalesDateTo('');
+    setAppliedSalesDateFrom('');
+    setAppliedSalesDateTo('');
+    setSalesPage(1);
+  };
+
+  const handleShiftStartDateChange = (nextFrom: string) => {
+    setShiftDateFrom(nextFrom);
+    if (nextFrom && shiftDateTo) {
+      setShiftsLoading(true);
+      setAppliedShiftDateFrom(nextFrom);
+      setAppliedShiftDateTo(shiftDateTo);
+      setShiftsPage(1);
+    } else if (
+      !nextFrom &&
+      !shiftDateTo &&
+      (appliedShiftDateFrom || appliedShiftDateTo)
+    ) {
+      setShiftsLoading(true);
+      setAppliedShiftDateFrom('');
+      setAppliedShiftDateTo('');
+      setShiftsPage(1);
+    }
+  };
+
+  const handleShiftEndDateChange = (nextTo: string) => {
+    setShiftDateTo(nextTo);
+    if (shiftDateFrom && nextTo) {
+      setShiftsLoading(true);
+      setAppliedShiftDateFrom(shiftDateFrom);
+      setAppliedShiftDateTo(nextTo);
+      setShiftsPage(1);
+    } else if (
+      !shiftDateFrom &&
+      !nextTo &&
+      (appliedShiftDateFrom || appliedShiftDateTo)
+    ) {
+      setShiftsLoading(true);
+      setAppliedShiftDateFrom('');
+      setAppliedShiftDateTo('');
+      setShiftsPage(1);
+    }
+  };
+
+  const resetShiftFilters = () => {
+    setShiftsLoading(true);
+    setShiftStatus('ALL');
+    setShiftDateFrom('');
+    setShiftDateTo('');
+    setAppliedShiftDateFrom('');
+    setAppliedShiftDateTo('');
+    setShiftsPage(1);
   };
 
   const renderStatusBadge = (status: string) => {
@@ -578,7 +685,7 @@ function SalesPage() {
                       yAxisId="left"
                       dataKey="revenue"
                       name="Revenue"
-                      fill="#2563eb"
+                      fill="#3b82f6"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={32}
                     />
@@ -586,7 +693,7 @@ function SalesPage() {
                       yAxisId="right"
                       dataKey="transactions"
                       name="Transactions"
-                      fill="#10b981"
+                      fill="#ef4444"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={32}
                     />
@@ -597,11 +704,11 @@ function SalesPage() {
 
             <div className="mt-3 flex items-center justify-center gap-6 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+                <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
                 Revenue
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
                 Transactions
               </span>
             </div>
@@ -647,17 +754,52 @@ function SalesPage() {
                 </div>
               </div>
 
-              <DateRangePicker
-                dateFrom={salesDateFrom}
-                dateTo={salesDateTo}
-                onDateChange={(from, to) => {
-                  setSalesLoading(true);
-                  setSalesDateFrom(from);
-                  setSalesDateTo(to);
-                  setSalesPage(1);
-                }}
-                placeholder="Select date range"
-              />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="sales-start-date"
+                    className="text-xs font-medium text-muted-foreground whitespace-nowrap"
+                  >
+                    Start Date
+                  </label>
+                  <input
+                    id="sales-start-date"
+                    type="date"
+                    value={salesDateFrom}
+                    max={salesDateTo || undefined}
+                    onChange={(e) => handleSalesStartDateChange(e.target.value)}
+                    className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="sales-end-date"
+                    className="text-xs font-medium text-muted-foreground whitespace-nowrap"
+                  >
+                    End Date
+                  </label>
+                  <input
+                    id="sales-end-date"
+                    type="date"
+                    value={salesDateTo}
+                    min={salesDateFrom || undefined}
+                    onChange={(e) => handleSalesEndDateChange(e.target.value)}
+                    className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors cursor-pointer"
+                  />
+                </div>
+
+                {hasSalesFilters && (
+                  <button
+                    type="button"
+                    onClick={resetSalesFilters}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Clear</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {salesLoading ? (
@@ -731,16 +873,30 @@ function SalesPage() {
                             {renderStatusBadge(sale.status)}
                           </td>
                           <td className="py-3.5 px-4 text-right">
-                            <button
-                              type="button"
-                              title="View invoice details"
-                              onClick={() =>
-                                setViewingInvoiceId(sale.invoiceId)
-                              }
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                title="View invoice details"
+                                onClick={() =>
+                                  setViewingInvoiceId(sale.invoiceId)
+                                }
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </button>
+                              {sale.status === 'Completed' && (
+                                <button
+                                  type="button"
+                                  title="Process product return"
+                                  onClick={() =>
+                                    setReturningInvoiceId(sale.invoiceId)
+                                  }
+                                  className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <RotateCcw className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -809,17 +965,39 @@ function SalesPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <DateRangePicker
-                  dateFrom={shiftDateFrom}
-                  dateTo={shiftDateTo}
-                  onDateChange={(from, to) => {
-                    setShiftsLoading(true);
-                    setShiftDateFrom(from);
-                    setShiftDateTo(to);
-                    setShiftsPage(1);
-                  }}
-                  placeholder="Filter shift dates"
-                />
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="shift-start-date"
+                    className="text-xs font-medium text-muted-foreground whitespace-nowrap"
+                  >
+                    Start Date
+                  </label>
+                  <input
+                    id="shift-start-date"
+                    type="date"
+                    value={shiftDateFrom}
+                    max={shiftDateTo || undefined}
+                    onChange={(e) => handleShiftStartDateChange(e.target.value)}
+                    className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="shift-end-date"
+                    className="text-xs font-medium text-muted-foreground whitespace-nowrap"
+                  >
+                    End Date
+                  </label>
+                  <input
+                    id="shift-end-date"
+                    type="date"
+                    value={shiftDateTo}
+                    min={shiftDateFrom || undefined}
+                    onChange={(e) => handleShiftEndDateChange(e.target.value)}
+                    className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors cursor-pointer"
+                  />
+                </div>
 
                 <div className="relative w-36">
                   <select
@@ -837,6 +1015,17 @@ function SalesPage() {
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 </div>
+
+                {hasShiftFilters && (
+                  <button
+                    type="button"
+                    onClick={resetShiftFilters}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Clear</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -967,6 +1156,16 @@ function SalesPage() {
       <SaleDetailsModal
         invoiceId={viewingInvoiceId}
         onClose={() => setViewingInvoiceId(null)}
+      />
+
+      {/* Process Product Return Modal */}
+      <ProcessReturnModal
+        invoiceId={returningInvoiceId}
+        onClose={() => setReturningInvoiceId(null)}
+        onCompleted={() => {
+          setSalesLoading(true);
+          setSalesRefreshTick((t) => t + 1);
+        }}
       />
     </div>
   );

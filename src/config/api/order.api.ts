@@ -171,6 +171,7 @@ export interface CreateCustomerReturnPayload {
   returnType: 'Refund' | 'Exchange';
   reason: string;
   refundAmount: number;
+  autoApprove?: boolean;
   items: {
     productId: number;
     quantity: number;

@@ -10,10 +10,10 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  DateRangePicker,
   KpiCard,
   KpiRowSkeleton,
   TablePagination,
@@ -148,6 +148,8 @@ export function OrdersPage() {
   const [supplierFilter, setSupplierFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [appliedDateFrom, setAppliedDateFrom] = useState('');
+  const [appliedDateTo, setAppliedDateTo] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -225,8 +227,8 @@ export function OrdersPage() {
       size: itemsPerPage,
       status: statusFilter,
       supplierId: supplierFilter ? Number(supplierFilter) : null,
-      fromDate: dateFrom || undefined,
-      toDate: dateTo || undefined,
+      fromDate: appliedDateFrom || undefined,
+      toDate: appliedDateTo || undefined,
       search: debouncedSearch,
     };
 
@@ -275,8 +277,8 @@ export function OrdersPage() {
     itemsPerPage,
     statusFilter,
     supplierFilter,
-    dateFrom,
-    dateTo,
+    appliedDateFrom,
+    appliedDateTo,
     debouncedSearch,
     refreshTick,
   ]);
@@ -311,10 +313,46 @@ export function OrdersPage() {
     setCurrentPage(1);
   };
 
-  const handleDateChange = (from: string, to: string) => {
+  const handleStartDateChange = (nextFrom: string) => {
+    setDateFrom(nextFrom);
+    if (nextFrom && dateTo) {
+      setLoading(true);
+      setAppliedDateFrom(nextFrom);
+      setAppliedDateTo(dateTo);
+      setCurrentPage(1);
+    } else if (!nextFrom && !dateTo && (appliedDateFrom || appliedDateTo)) {
+      setLoading(true);
+      setAppliedDateFrom('');
+      setAppliedDateTo('');
+      setCurrentPage(1);
+    }
+  };
+
+  const handleEndDateChange = (nextTo: string) => {
+    setDateTo(nextTo);
+    if (dateFrom && nextTo) {
+      setLoading(true);
+      setAppliedDateFrom(dateFrom);
+      setAppliedDateTo(nextTo);
+      setCurrentPage(1);
+    } else if (!dateFrom && !nextTo && (appliedDateFrom || appliedDateTo)) {
+      setLoading(true);
+      setAppliedDateFrom('');
+      setAppliedDateTo('');
+      setCurrentPage(1);
+    }
+  };
+
+  const resetFilters = () => {
     setLoading(true);
-    setDateFrom(from);
-    setDateTo(to);
+    setSearchTerm('');
+    setDebouncedSearch('');
+    setStatusFilter('ALL');
+    setSupplierFilter('');
+    setDateFrom('');
+    setDateTo('');
+    setAppliedDateFrom('');
+    setAppliedDateTo('');
     setCurrentPage(1);
   };
 
@@ -543,13 +581,52 @@ export function OrdersPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <DateRangePicker
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              onDateChange={handleDateChange}
-              placeholder="Select date range"
-            />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="orders-start-date"
+                className="text-xs font-medium text-muted-foreground whitespace-nowrap"
+              >
+                Start Date
+              </label>
+              <input
+                id="orders-start-date"
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => handleStartDateChange(e.target.value)}
+                className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors cursor-pointer"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="orders-end-date"
+                className="text-xs font-medium text-muted-foreground whitespace-nowrap"
+              >
+                End Date
+              </label>
+              <input
+                id="orders-end-date"
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => handleEndDateChange(e.target.value)}
+                className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors cursor-pointer"
+              />
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+
             <p className="text-xs font-medium text-muted-foreground tabular-nums">
               {totalItems} {totalItems === 1 ? 'record' : 'records'}
             </p>
