@@ -1,0 +1,271 @@
+import { apiClient } from './client';
+
+export type ArchiveStage = 'Archived' | 'Deleted';
+
+export interface ArchiveRetentionSetting {
+  retentionDays: number;
+  autoDeleteEnabled: boolean;
+}
+
+export interface ArchivedInventoryItem {
+  inventoryId: number;
+  productId: number;
+  productName: string;
+  sku: string;
+  categoryName: string;
+  supplierName: string | null;
+  quantity: number;
+  unitOfMeasurement: string;
+  status: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedProductItem {
+  productId: number;
+  sku: string;
+  productName: string;
+  categoryName: string;
+  supplierName: string | null;
+  unitPrice: number;
+  posPrice: number;
+  unitOfMeasurement: string;
+  status: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedSupplierItem {
+  supplierId: number;
+  supplierName: string;
+  contactNumber: string | null;
+  email: string | null;
+  address: string | null;
+  status: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedOrderItem {
+  orderId: number;
+  orderCode: string;
+  supplierName: string;
+  expectedDelivery: string | null;
+  totalItems: number;
+  status: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedSupplierReturnItem {
+  returnId: number;
+  returnCode: string;
+  supplierName: string;
+  totalItems: number;
+  reason: string;
+  status: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedCustomerReturnItem {
+  returnId: number;
+  rmaNumber: string;
+  invoiceNumber: string;
+  returnType: string;
+  totalItems: number;
+  refundAmount: number;
+  status: string;
+  returnDate: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedMechanicItem {
+  mechanicId: number;
+  mechanicCode: string;
+  fullName: string;
+  earningsAdjustment: number;
+  status: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface PagedArchiveResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface ArchiveListParams {
+  stage: ArchiveStage;
+  page?: number;
+  size?: number;
+  search?: string;
+}
+
+function buildQuery(params: ArchiveListParams): string {
+  const query = new URLSearchParams();
+  query.set('stage', params.stage);
+  if (params.page) query.set('page', String(params.page));
+  if (params.size) query.set('size', String(params.size));
+  if (params.search && params.search.trim()) {
+    query.set('search', params.search.trim());
+  }
+  return `?${query.toString()}`;
+}
+
+const ARCHIVE_ENDPOINT = '/archive';
+
+export const archiveApi = {
+  getRetention: () =>
+    apiClient.get<ArchiveRetentionSetting>(`${ARCHIVE_ENDPOINT}/retention`),
+
+  updateRetention: (retentionDays: number) =>
+    apiClient.put<ArchiveRetentionSetting>(`${ARCHIVE_ENDPOINT}/retention`, {
+      retentionDays,
+    }),
+
+  listInventory: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedInventoryItem>>(
+      `${ARCHIVE_ENDPOINT}/inventory${buildQuery(params)}`
+    ),
+
+  restoreInventory: (inventoryId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/inventory/${inventoryId}/restore`),
+
+  moveInventoryToTrash: (inventoryId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/inventory/${inventoryId}/move-to-trash`
+    ),
+
+  permanentDeleteInventory: (inventoryId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/inventory/${inventoryId}/permanent`
+    ),
+
+  listProducts: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedProductItem>>(
+      `${ARCHIVE_ENDPOINT}/products${buildQuery(params)}`
+    ),
+
+  restoreProduct: (productId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/products/${productId}/restore`),
+
+  moveProductToTrash: (productId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/products/${productId}/move-to-trash`
+    ),
+
+  permanentDeleteProduct: (productId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/products/${productId}/permanent`
+    ),
+
+  listSuppliers: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedSupplierItem>>(
+      `${ARCHIVE_ENDPOINT}/suppliers${buildQuery(params)}`
+    ),
+
+  restoreSupplier: (supplierId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/suppliers/${supplierId}/restore`),
+
+  moveSupplierToTrash: (supplierId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/suppliers/${supplierId}/move-to-trash`
+    ),
+
+  permanentDeleteSupplier: (supplierId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/suppliers/${supplierId}/permanent`
+    ),
+
+  listOrders: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedOrderItem>>(
+      `${ARCHIVE_ENDPOINT}/orders${buildQuery(params)}`
+    ),
+
+  restoreOrder: (orderId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/orders/${orderId}/restore`),
+
+  moveOrderToTrash: (orderId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/orders/${orderId}/move-to-trash`),
+
+  permanentDeleteOrder: (orderId: number) =>
+    apiClient.delete<void>(`${ARCHIVE_ENDPOINT}/orders/${orderId}/permanent`),
+
+  listSupplierReturns: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedSupplierReturnItem>>(
+      `${ARCHIVE_ENDPOINT}/supplier-returns${buildQuery(params)}`
+    ),
+
+  restoreSupplierReturn: (returnId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/supplier-returns/${returnId}/restore`
+    ),
+
+  moveSupplierReturnToTrash: (returnId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/supplier-returns/${returnId}/move-to-trash`
+    ),
+
+  permanentDeleteSupplierReturn: (returnId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/supplier-returns/${returnId}/permanent`
+    ),
+
+  listCustomerReturns: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedCustomerReturnItem>>(
+      `${ARCHIVE_ENDPOINT}/customer-returns${buildQuery(params)}`
+    ),
+
+  restoreCustomerReturn: (returnId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/customer-returns/${returnId}/restore`
+    ),
+
+  moveCustomerReturnToTrash: (returnId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/customer-returns/${returnId}/move-to-trash`
+    ),
+
+  permanentDeleteCustomerReturn: (returnId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/customer-returns/${returnId}/permanent`
+    ),
+
+  listServices: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedMechanicItem>>(
+      `${ARCHIVE_ENDPOINT}/services${buildQuery(params)}`
+    ),
+
+  restoreService: (mechanicId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/services/${mechanicId}/restore`
+    ),
+
+  moveServiceToTrash: (mechanicId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/services/${mechanicId}/move-to-trash`
+    ),
+
+  permanentDeleteService: (mechanicId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/services/${mechanicId}/permanent`
+    ),
+};
