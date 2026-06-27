@@ -154,6 +154,11 @@ export const archiveApi = {
       `${ARCHIVE_ENDPOINT}/inventory/${inventoryId}/move-to-trash`
     ),
 
+  moveInventoryToArchive: (inventoryId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/inventory/${inventoryId}/move-to-archive`
+    ),
+
   permanentDeleteInventory: (inventoryId: number) =>
     apiClient.delete<void>(
       `${ARCHIVE_ENDPOINT}/inventory/${inventoryId}/permanent`
@@ -170,6 +175,11 @@ export const archiveApi = {
   moveProductToTrash: (productId: number) =>
     apiClient.put<void>(
       `${ARCHIVE_ENDPOINT}/products/${productId}/move-to-trash`
+    ),
+
+  moveProductToArchive: (productId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/products/${productId}/move-to-archive`
     ),
 
   permanentDeleteProduct: (productId: number) =>
@@ -190,6 +200,11 @@ export const archiveApi = {
       `${ARCHIVE_ENDPOINT}/suppliers/${supplierId}/move-to-trash`
     ),
 
+  moveSupplierToArchive: (supplierId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/suppliers/${supplierId}/move-to-archive`
+    ),
+
   permanentDeleteSupplier: (supplierId: number) =>
     apiClient.delete<void>(
       `${ARCHIVE_ENDPOINT}/suppliers/${supplierId}/permanent`
@@ -205,6 +220,11 @@ export const archiveApi = {
 
   moveOrderToTrash: (orderId: number) =>
     apiClient.put<void>(`${ARCHIVE_ENDPOINT}/orders/${orderId}/move-to-trash`),
+
+  moveOrderToArchive: (orderId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/orders/${orderId}/move-to-archive`
+    ),
 
   permanentDeleteOrder: (orderId: number) =>
     apiClient.delete<void>(`${ARCHIVE_ENDPOINT}/orders/${orderId}/permanent`),
@@ -222,6 +242,11 @@ export const archiveApi = {
   moveSupplierReturnToTrash: (returnId: number) =>
     apiClient.put<void>(
       `${ARCHIVE_ENDPOINT}/supplier-returns/${returnId}/move-to-trash`
+    ),
+
+  moveSupplierReturnToArchive: (returnId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/supplier-returns/${returnId}/move-to-archive`
     ),
 
   permanentDeleteSupplierReturn: (returnId: number) =>
@@ -244,6 +269,11 @@ export const archiveApi = {
       `${ARCHIVE_ENDPOINT}/customer-returns/${returnId}/move-to-trash`
     ),
 
+  moveCustomerReturnToArchive: (returnId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/customer-returns/${returnId}/move-to-archive`
+    ),
+
   permanentDeleteCustomerReturn: (returnId: number) =>
     apiClient.delete<void>(
       `${ARCHIVE_ENDPOINT}/customer-returns/${returnId}/permanent`
@@ -262,6 +292,11 @@ export const archiveApi = {
   moveServiceToTrash: (mechanicId: number) =>
     apiClient.put<void>(
       `${ARCHIVE_ENDPOINT}/services/${mechanicId}/move-to-trash`
+    ),
+
+  moveServiceToArchive: (mechanicId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/services/${mechanicId}/move-to-archive`
     ),
 
   permanentDeleteService: (mechanicId: number) =>

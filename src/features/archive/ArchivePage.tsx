@@ -55,7 +55,7 @@ type PendingAction = {
     | 'supplier-returns'
     | 'customer-returns'
     | 'services';
-  kind: 'restore' | 'trash' | 'delete';
+  kind: 'restore' | 'archive' | 'trash' | 'delete';
   id: number;
   name: string;
   code?: string;
@@ -609,6 +609,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreInventory(id);
           toast.success(`Restored "${name}" to active inventory.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveInventoryToArchive(id);
+          toast.success(`Moved "${name}" to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveInventoryToTrash(id);
           toast.success(`Moved "${name}" to Deleted Folder.`);
@@ -623,6 +626,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreProduct(id);
           toast.success(`Restored "${name}" to active products.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveProductToArchive(id);
+          toast.success(`Moved "${name}" to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveProductToTrash(id);
           toast.success(`Moved "${name}" to Deleted Folder.`);
@@ -637,6 +643,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreSupplier(id);
           toast.success(`Restored "${name}" to active suppliers.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveSupplierToArchive(id);
+          toast.success(`Moved "${name}" to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveSupplierToTrash(id);
           toast.success(`Moved "${name}" to Deleted Folder.`);
@@ -651,6 +660,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreOrder(id);
           toast.success(`Restored order ${name} to active orders.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveOrderToArchive(id);
+          toast.success(`Moved order ${name} to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveOrderToTrash(id);
           toast.success(`Moved order ${name} to Deleted Folder.`);
@@ -665,6 +677,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreSupplierReturn(id);
           toast.success(`Restored supplier return ${name}.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveSupplierReturnToArchive(id);
+          toast.success(`Moved supplier return ${name} to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveSupplierReturnToTrash(id);
           toast.success(`Moved supplier return ${name} to Deleted Folder.`);
@@ -679,6 +694,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreCustomerReturn(id);
           toast.success(`Restored customer return ${name}.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveCustomerReturnToArchive(id);
+          toast.success(`Moved customer return ${name} to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveCustomerReturnToTrash(id);
           toast.success(`Moved customer return ${name} to Deleted Folder.`);
@@ -693,6 +711,9 @@ export default function ArchivePage() {
         if (kind === 'restore') {
           await archiveApi.restoreService(id);
           toast.success(`Restored mechanic "${name}" to active services.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveServiceToArchive(id);
+          toast.success(`Moved mechanic "${name}" to Archive.`);
         } else if (kind === 'trash') {
           await archiveApi.moveServiceToTrash(id);
           toast.success(`Moved mechanic "${name}" to Deleted Folder.`);
@@ -1010,6 +1031,25 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.productName} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'inventory',
+                                      kind: 'archive',
+                                      id: item.inventoryId,
+                                      name: item.productName,
+                                      code: item.sku,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1153,6 +1193,25 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.productName} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'products',
+                                      kind: 'archive',
+                                      id: item.productId,
+                                      name: item.productName,
+                                      code: item.sku,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1287,6 +1346,24 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.supplierName} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'suppliers',
+                                      kind: 'archive',
+                                      id: item.supplierId,
+                                      name: item.supplierName,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1420,6 +1497,24 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.orderCode} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'orders',
+                                      kind: 'archive',
+                                      id: item.orderId,
+                                      name: item.orderCode,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1556,6 +1651,24 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.returnCode} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'supplier-returns',
+                                      kind: 'archive',
+                                      id: item.returnId,
+                                      name: item.returnCode,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1696,6 +1809,24 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.rmaNumber} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'customer-returns',
+                                      kind: 'archive',
+                                      id: item.returnId,
+                                      name: item.rmaNumber,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1826,6 +1957,25 @@ export default function ArchivePage() {
                               >
                                 <RotateCcw className="h-4 w-4" />
                               </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.fullName} to Archive`}
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'services',
+                                      kind: 'archive',
+                                      id: item.mechanicId,
+                                      name: item.fullName,
+                                      code: item.mechanicCode,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title={
@@ -1917,21 +2067,23 @@ export default function ArchivePage() {
                       : pendingAction.entity === 'services'
                         ? 'Restore Mechanic'
                         : 'Restore Inventory Item'
-            : pendingAction?.kind === 'trash'
-              ? 'Move to Deleted Folder'
-              : pendingAction?.entity === 'products'
-                ? 'Permanently Delete Product'
-                : pendingAction?.entity === 'suppliers'
-                  ? 'Permanently Delete Supplier'
-                  : pendingAction?.entity === 'orders'
-                    ? 'Permanently Delete Order'
-                    : pendingAction?.entity === 'supplier-returns'
-                      ? 'Permanently Delete Supplier Return'
-                      : pendingAction?.entity === 'customer-returns'
-                        ? 'Permanently Delete Customer Return'
-                        : pendingAction?.entity === 'services'
-                          ? 'Permanently Delete Mechanic'
-                          : 'Permanently Delete Item'
+            : pendingAction?.kind === 'archive'
+              ? 'Move to Archive'
+              : pendingAction?.kind === 'trash'
+                ? 'Move to Deleted Folder'
+                : pendingAction?.entity === 'products'
+                  ? 'Permanently Delete Product'
+                  : pendingAction?.entity === 'suppliers'
+                    ? 'Permanently Delete Supplier'
+                    : pendingAction?.entity === 'orders'
+                      ? 'Permanently Delete Order'
+                      : pendingAction?.entity === 'supplier-returns'
+                        ? 'Permanently Delete Supplier Return'
+                        : pendingAction?.entity === 'customer-returns'
+                          ? 'Permanently Delete Customer Return'
+                          : pendingAction?.entity === 'services'
+                            ? 'Permanently Delete Mechanic'
+                            : 'Permanently Delete Item'
         }
         maxWidth="md"
       >
@@ -1959,6 +2111,15 @@ export default function ArchivePage() {
                               ? 'active mechanics'
                               : 'active inventory'}
                   ?
+                </>
+              ) : pendingAction.kind === 'archive' ? (
+                <>
+                  Move{' '}
+                  <span className="font-semibold text-foreground">
+                    {pendingAction.name}
+                  </span>
+                  {pendingAction.code ? ` (${pendingAction.code})` : ''} from
+                  the Deleted Folder to Archive?
                 </>
               ) : pendingAction.kind === 'trash' ? (
                 <>
@@ -1997,16 +2158,20 @@ export default function ArchivePage() {
                 className={`h-9 rounded-lg px-4 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
                   pendingAction.kind === 'restore'
                     ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                    : 'bg-red-600 text-white hover:bg-red-700'
+                    : pendingAction.kind === 'archive'
+                      ? 'bg-amber-600 text-white hover:bg-amber-700'
+                      : 'bg-red-600 text-white hover:bg-red-700'
                 }`}
               >
                 {actionSubmitting
                   ? 'Processing...'
                   : pendingAction.kind === 'restore'
                     ? 'Restore'
-                    : pendingAction.kind === 'trash'
-                      ? 'Move to Trash'
-                      : 'Delete Permanently'}
+                    : pendingAction.kind === 'archive'
+                      ? 'Move to Archive'
+                      : pendingAction.kind === 'trash'
+                        ? 'Move to Trash'
+                        : 'Delete Permanently'}
               </button>
             </div>
           </div>
