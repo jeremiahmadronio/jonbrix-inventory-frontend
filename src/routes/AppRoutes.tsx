@@ -9,6 +9,7 @@ import MechanicsPage from '../features/mechanics/MechanicsPage';
 import OrdersPage from '../features/orders/OrdersPage';
 import PosTerminalPage from '../features/pos/PosTerminalPage';
 import ProductsPage from '../features/products/ProductsPage';
+import ReportsPage from '../features/reports/ReportsPage';
 import SalesPage from '../features/sales/SalesPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
 import UserManagementPage from '../features/users/UserManagementPage';
@@ -51,7 +52,7 @@ function AppRoutes() {
           path="/stock-prediction"
           element={<PagePlaceholder title="Stock Prediction" />}
         />
-        <Route path="/reports" element={<PagePlaceholder title="Reports" />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/archive" element={<ArchivePage />} />
         <Route path="/users" element={<UserManagementPage />} />
         <Route path="/audit-log" element={<AuditLogPage />} />
