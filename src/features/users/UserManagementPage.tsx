@@ -1,32 +1,36 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Archive,
+  ChevronDown,
+  Clock,
   LockKeyhole,
   Pencil,
   Plus,
   Search,
   Shield,
   Trash2,
+  UserCheck,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { BaseModal, KpiCard, TablePagination } from '../../components/ui';
+import {
+  BaseModal,
+  KpiCard,
+  KpiRowSkeleton,
+  TablePagination,
+  TableSkeleton,
+  type TableSkeletonColumn,
+} from '../../components/ui';
+import {
+  usersApi,
+  type UserListItem,
+  type UserSummary,
+} from '../../config/api/users.api';
 import { useAuth } from '../../hooks/useAuth';
 
-type UserStatus = 'Active' | 'Archived';
-type UserStatusFilter = 'ALL' | UserStatus;
 type ManagementTab = 'users' | 'roles';
-
-interface ManagedUser {
-  id: string;
-  username: string;
-  fullName: string;
-  email: string;
-  role: string;
-  status: UserStatus;
-  lastLogin: string;
-}
 
 interface ManagedRole {
   name: string;
@@ -39,35 +43,46 @@ interface RoleModulePermission {
   actions: string[];
 }
 
-const PREVIEW_USERS: ManagedUser[] = [
-  {
-    id: 'USR-001',
-    username: 'admin',
-    fullName: 'Admin User',
-    email: 'admin@example.com',
-    role: 'Administrator',
-    status: 'Active',
-    lastLogin: 'Today',
-  },
-  {
-    id: 'USR-002',
-    username: 'cashier01',
-    fullName: 'Cashier User',
-    email: 'cashier@example.com',
-    role: 'Cashier',
-    status: 'Active',
-    lastLogin: 'Yesterday',
-  },
-  {
-    id: 'USR-003',
-    username: 'manager01',
-    fullName: 'Manager User',
-    email: 'manager@example.com',
-    role: 'Manager',
-    status: 'Archived',
-    lastLogin: 'Dec 10, 2026',
-  },
+const EMPTY_USER_SUMMARY: UserSummary = {
+  totalUsers: 0,
+  loggedInToday: 0,
+  totalRoles: 0,
+  adminUsers: 0,
+  roleNames: [],
+};
+
+const USER_SKELETON_COLUMNS: TableSkeletonColumn[] = [
+  { header: 'User ID', widthClass: 'w-24' },
+  { header: 'Username', widthClass: 'w-28' },
+  { header: 'Full Name', widthClass: 'w-36' },
+  { header: 'Email', widthClass: 'w-44' },
+  { header: 'Role', widthClass: 'w-28' },
+  { header: 'Status', widthClass: 'w-20' },
+  { header: 'Last Login', widthClass: 'w-28' },
+  { header: 'Actions', align: 'right', widthClass: 'w-24' },
 ];
+
+function formatLastLogin(iso: string | null): string {
+  if (!iso) return 'Never';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const now = new Date();
+  const isSameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (isSameDay) {
+    return `Today, ${d.toLocaleTimeString('en-PH', {
+      hour: 'numeric',
+      minute: '2-digit',
+    })}`;
+  }
+  return d.toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 const ROLE_PERMISSION_MODULES = [
   {
@@ -246,8 +261,17 @@ export default function UserManagementPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ManagementTab>('users');
   const [roles, setRoles] = useState<ManagedRole[]>(PREVIEW_ROLES);
+
+  // Live Users KPI & table state
+  const [summary, setSummary] = useState<UserSummary>(EMPTY_USER_SUMMARY);
+  const [summaryLoaded, setSummaryLoaded] = useState(false);
+  const [users, setUsers] = useState<UserListItem[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [totalUsersCount, setTotalUsersCount] = useState(0);
+
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>('ALL');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -258,30 +282,69 @@ export default function UserManagementPage() {
   );
   const [roleFormError, setRoleFormError] = useState<string | null>(null);
 
-  const filteredUsers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return PREVIEW_USERS.filter((item) => {
-      const matchesStatus =
-        statusFilter === 'ALL' || item.status === statusFilter;
-      const matchesSearch =
-        !query ||
-        [item.username, item.fullName, item.email, item.role].some((value) =>
-          value.toLowerCase().includes(query)
-        );
-      return matchesStatus && matchesSearch;
-    });
-  }, [search, statusFilter]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setCurrentPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const visibleUsers = filteredUsers.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-  const activeUsers = PREVIEW_USERS.filter(
-    (item) => item.status === 'Active'
-  ).length;
-  const archivedUsers = PREVIEW_USERS.filter(
-    (item) => item.status === 'Archived'
-  ).length;
+  useEffect(() => {
+    let cancelled = false;
+    const loadSummary = async () => {
+      try {
+        const res = await usersApi.getSummary();
+        if (!cancelled && res.data) {
+          setSummary(res.data);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error('Failed to load user summary.');
+        }
+      } finally {
+        if (!cancelled) {
+          setSummaryLoaded(true);
+        }
+      }
+    };
+    void loadSummary();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'users') return;
+    let cancelled = false;
+    const loadUsers = async () => {
+      try {
+        const res = await usersApi.listUsers({
+          page: currentPage,
+          size: itemsPerPage,
+          role: roleFilter,
+          search: debouncedSearch || undefined,
+        });
+        if (!cancelled && res.data) {
+          setUsers(res.data.items);
+          setTotalUsersCount(res.data.totalItems);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error('Failed to load users.');
+        }
+      } finally {
+        if (!cancelled) {
+          setUsersLoading(false);
+        }
+      }
+    };
+    void loadUsers();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, currentPage, itemsPerPage, roleFilter, debouncedSearch]);
+
   const currentRole = user?.isRootAdmin ? 'Administrator' : user?.role;
 
   const openRoleModal = (role?: ManagedRole) => {
@@ -420,36 +483,39 @@ export default function UserManagementPage() {
         </button>
       </header>
 
-      <section
-        aria-label="User summary"
-        className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
-      >
-        <KpiCard
-          label="Total Users"
-          value={PREVIEW_USERS.length}
-          subtitle="Registered accounts"
-          icon={<Users className="h-4 w-4" />}
-        />
-        <KpiCard
-          label="Active Users"
-          value={activeUsers}
-          subtitle="Accounts with access"
-          icon={<UserRound className="h-4 w-4" />}
-          tone="success"
-        />
-        <KpiCard
-          label="User Roles"
-          value={roles.length}
-          subtitle="Configured role groups"
-          icon={<Shield className="h-4 w-4" />}
-        />
-        <KpiCard
-          label="Archived Users"
-          value={archivedUsers}
-          subtitle="Inactive accounts"
-          icon={<Archive className="h-4 w-4" />}
-        />
-      </section>
+      {!summaryLoaded ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
+        <section
+          aria-label="User summary"
+          className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
+        >
+          <KpiCard
+            label="Total Users"
+            value={summary.totalUsers}
+            subtitle="Active registered accounts"
+            icon={<Users className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Logged In Today"
+            value={summary.loggedInToday}
+            subtitle="Active accounts today"
+            icon={<Clock className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="User Roles"
+            value={summary.totalRoles}
+            subtitle="Configured role groups"
+            icon={<Shield className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Administrators"
+            value={summary.adminUsers}
+            subtitle="Accounts with admin access"
+            icon={<UserCheck className="h-4 w-4" />}
+          />
+        </section>
+      )}
 
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div
@@ -489,58 +555,76 @@ export default function UserManagementPage() {
 
         {activeTab === 'users' ? (
           <>
-              <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
-                  <div className="relative w-full sm:w-72">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      type="search"
-                      value={search}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
-                        setCurrentPage(1);
-                      }}
-                      placeholder="Search users..."
-                      aria-label="Search users"
-                      className="h-9 w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:focus:border-zinc-600"
-                    />
-                  </div>
-                  <div className="inline-flex w-fit items-center rounded-lg border border-zinc-200 bg-zinc-50/70 p-0.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
-                    {(['ALL', 'Active', 'Archived'] as const).map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter(option);
-                          setCurrentPage(1);
-                        }}
-                        className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                          statusFilter === option
-                            ? 'bg-white text-foreground shadow-2xs dark:bg-zinc-800'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {option === 'ALL' ? 'All' : option}
-                      </button>
-                    ))}
-                  </div>
+            <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+                <div className="relative w-full sm:w-72">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search users..."
+                    aria-label="Search users"
+                    className="h-9 w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-8 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:focus:border-zinc-600"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-                <p className="text-xs font-medium text-muted-foreground tabular-nums">
-                  {filteredUsers.length}{' '}
-                  {filteredUsers.length === 1 ? 'user' : 'users'}
-                </p>
+
+                <div className="relative w-full sm:w-44">
+                  <select
+                    aria-label="Filter by role"
+                    value={roleFilter}
+                    onChange={(event) => {
+                      setUsersLoading(true);
+                      setRoleFilter(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="h-9 w-full appearance-none rounded-lg border border-zinc-200 bg-white pl-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:focus:border-zinc-600 cursor-pointer"
+                  >
+                    <option value="ALL">All Roles</option>
+                    {summary.roleNames.map((role) => (
+                      <option key={role} value={role}>
+                        {role}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                </div>
               </div>
 
-            {visibleUsers.length === 0 ? (
+              {!usersLoading && (
+                <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                  {totalUsersCount}{' '}
+                  {totalUsersCount === 1 ? 'user' : 'users'}
+                </p>
+              )}
+            </div>
+
+            {usersLoading ? (
+              <TableSkeleton rows={5} columns={USER_SKELETON_COLUMNS} />
+            ) : users.length === 0 ? (
               <div className="flex min-h-56 flex-col items-center justify-center px-4 py-12 text-center">
                 <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                   <Users className="h-5 w-5" />
                 </div>
                 <p className="text-sm font-semibold text-foreground">
-                  No matching users found
+                  {debouncedSearch || roleFilter !== 'ALL'
+                    ? 'No matching users found'
+                    : 'No active users yet'}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Try another name, username, email, or role.
+                  {debouncedSearch || roleFilter !== 'ALL'
+                    ? 'Try another name, username, email, or role.'
+                    : 'Active user accounts will appear here.'}
                 </p>
               </div>
             ) : (
@@ -560,39 +644,33 @@ export default function UserManagementPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/70 text-sm">
-                      {visibleUsers.map((item) => (
+                      {users.map((item) => (
                         <tr
-                          key={item.id}
+                          key={item.userId}
                           className="transition-colors hover:bg-muted/30"
                         >
-                          <td className="whitespace-nowrap px-4 py-3.5 text-sm font-medium tabular-nums text-foreground sm:px-5">
-                            {item.id}
+                          <td className="whitespace-nowrap px-4 py-3.5 text-sm font-mono text-muted-foreground tabular-nums sm:px-5">
+                            {item.userCode}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground sm:px-5">
                             {item.username}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground sm:px-5">
+                          <td className="whitespace-nowrap px-4 py-3.5 text-foreground sm:px-5">
                             {item.fullName}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground sm:px-5">
-                            {item.email}
+                            {item.email || '—'}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-foreground sm:px-5">
-                            {item.role}
+                            {item.roleName}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 sm:px-5">
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
-                                item.status === 'Active'
-                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400'
-                                  : 'bg-muted text-muted-foreground'
-                              }`}
-                            >
+                            <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
                               {item.status}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground sm:px-5">
-                            {item.lastLogin}
+                            {formatLastLogin(item.lastLoginAt)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 sm:px-5">
                             <div className="flex items-center justify-end gap-1">
@@ -603,7 +681,7 @@ export default function UserManagementPage() {
                                 }
                                 title={`Edit ${item.username}`}
                                 aria-label={`Edit ${item.username}`}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
@@ -614,7 +692,7 @@ export default function UserManagementPage() {
                                 }
                                 title={`Archive ${item.username}`}
                                 aria-label={`Archive ${item.username}`}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
+                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
                               >
                                 <Archive className="h-4 w-4" />
                               </button>
@@ -625,7 +703,7 @@ export default function UserManagementPage() {
                                 }
                                 title={`Delete ${item.username}`}
                                 aria-label={`Delete ${item.username}`}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600"
+                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -637,11 +715,15 @@ export default function UserManagementPage() {
                   </table>
                 </div>
                 <TablePagination
-                  itemCount={filteredUsers.length}
+                  itemCount={totalUsersCount}
                   currentPage={currentPage}
                   itemsPerPage={itemsPerPage}
-                  onPageChange={setCurrentPage}
+                  onPageChange={(nextPage) => {
+                    setUsersLoading(true);
+                    setCurrentPage(nextPage);
+                  }}
                   onItemsPerPageChange={(value) => {
+                    setUsersLoading(true);
                     setItemsPerPage(value);
                     setCurrentPage(1);
                   }}
