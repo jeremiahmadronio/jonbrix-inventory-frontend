@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Archive,
   ChevronDown,
@@ -24,24 +24,17 @@ import {
   type TableSkeletonColumn,
 } from '../../components/ui';
 import {
+  rolesApi,
   usersApi,
+  type PermissionModuleItem,
+  type RoleItem,
+  type RoleModulePermission,
   type UserListItem,
   type UserSummary,
 } from '../../config/api/users.api';
 import { useAuth } from '../../hooks/useAuth';
 
 type ManagementTab = 'users' | 'roles';
-
-interface ManagedRole {
-  name: string;
-  permissions: RoleModulePermission[];
-  userCount: number;
-}
-
-interface RoleModulePermission {
-  module: string;
-  actions: string[];
-}
 
 const EMPTY_USER_SUMMARY: UserSummary = {
   totalUsers: 0,
@@ -84,183 +77,18 @@ function formatLastLogin(iso: string | null): string {
   });
 }
 
-const ROLE_PERMISSION_MODULES = [
-  {
-    id: 'dashboard',
-    name: 'Dashboard',
-    actions: [
-      { id: 'sales-summary', name: 'View sales summary' },
-      { id: 'sales-chart', name: 'View sales chart' },
-      { id: 'stock-alerts', name: 'View stock alerts' },
-      { id: 'recent-activity', name: 'View recent activity' },
-    ],
-  },
-  {
-    id: 'pos',
-    name: 'POS Terminal',
-    actions: [
-      { id: 'process-sale', name: 'Process sale' },
-      { id: 'apply-discount', name: 'Apply discount' },
-      { id: 'manage-shift', name: 'Open and close shift' },
-    ],
-  },
-  {
-    id: 'sales',
-    name: 'Sales',
-    actions: [
-      { id: 'view-transactions', name: 'View transactions' },
-      { id: 'void-refund', name: 'Void or refund sale' },
-      { id: 'cashier-logs', name: 'View cashier logs' },
-    ],
-  },
-  {
-    id: 'services',
-    name: 'Services',
-    actions: [
-      { id: 'view-services', name: 'View services' },
-      { id: 'manage-mechanics', name: 'Create and edit mechanics' },
-      { id: 'manage-service-catalog', name: 'Manage service catalog' },
-      { id: 'manage-commission', name: 'Manage commission settings' },
-    ],
-  },
-  {
-    id: 'inventory',
-    name: 'Inventory',
-    actions: [
-      { id: 'view-stock', name: 'View stock' },
-      { id: 'adjust-stock', name: 'Adjust stock' },
-      { id: 'archive-inventory', name: 'Archive item' },
-      { id: 'trash-inventory', name: 'Move item to trash' },
-    ],
-  },
-  {
-    id: 'products',
-    name: 'Products (Master)',
-    actions: [
-      { id: 'view-products', name: 'View products' },
-      { id: 'create-product', name: 'Create product' },
-      { id: 'edit-product', name: 'Edit product' },
-      { id: 'import-products', name: 'Import products' },
-      { id: 'archive-product', name: 'Archive product' },
-      { id: 'trash-product', name: 'Delete product' },
-    ],
-  },
-  {
-    id: 'suppliers',
-    name: 'Suppliers',
-    actions: [
-      { id: 'view-suppliers', name: 'View suppliers' },
-      { id: 'create-supplier', name: 'Create supplier' },
-      { id: 'edit-supplier', name: 'Edit supplier' },
-      { id: 'archive-supplier', name: 'Archive supplier' },
-      { id: 'trash-supplier', name: 'Delete supplier' },
-    ],
-  },
-  {
-    id: 'orders',
-    name: 'Orders & Returns',
-    actions: [
-      { id: 'view-orders', name: 'View orders and returns' },
-      { id: 'create-order', name: 'Create purchase order' },
-      { id: 'receive-order', name: 'Receive order' },
-      { id: 'create-return', name: 'Create return' },
-      { id: 'archive-order', name: 'Archive order' },
-      { id: 'trash-order', name: 'Delete order' },
-    ],
-  },
-  {
-    id: 'archive',
-    name: 'Archive',
-    actions: [
-      { id: 'view-archive', name: 'View archived items' },
-      { id: 'restore-archive', name: 'Restore item' },
-      { id: 'move-to-trash', name: 'Move to deleted folder' },
-      { id: 'permanent-delete', name: 'Permanently delete item' },
-    ],
-  },
-  {
-    id: 'users',
-    name: 'Users & Roles',
-    actions: [
-      { id: 'view-users', name: 'View users and roles' },
-      { id: 'create-user', name: 'Create user' },
-      { id: 'edit-user', name: 'Edit user' },
-      { id: 'archive-user', name: 'Archive user' },
-      { id: 'delete-user', name: 'Delete user' },
-      { id: 'manage-permissions', name: 'Manage role permissions' },
-    ],
-  },
-  {
-    id: 'audit-log',
-    name: 'Audit Log',
-    actions: [
-      { id: 'view-audit-log', name: 'View activity log' },
-      { id: 'filter-audit-log', name: 'Filter activity log' },
-      { id: 'export-audit-log', name: 'Export activity log' },
-      { id: 'view-critical-actions', name: 'View critical actions' },
-    ],
-  },
-];
-
-function makeRolePermissions(
-  permissions: Record<string, string[]>
-): RoleModulePermission[] {
-  return Object.entries(permissions).map(([module, actions]) => ({
-    module,
-    actions,
-  }));
-}
-
-const PREVIEW_ROLES: ManagedRole[] = [
-  {
-    name: 'Administrator',
-    permissions: ROLE_PERMISSION_MODULES.map((module) => ({
-      module: module.id,
-      actions: module.actions.map((action) => action.id),
-    })),
-    userCount: 1,
-  },
-  {
-    name: 'Manager',
-    permissions: makeRolePermissions({
-      dashboard: ['sales-summary', 'stock-alerts', 'recent-activity'],
-      sales: ['view-transactions'],
-      inventory: ['view-stock', 'adjust-stock'],
-      products: ['view-products', 'create-product', 'edit-product'],
-      suppliers: ['view-suppliers', 'edit-supplier'],
-      orders: ['view-orders', 'create-order', 'receive-order'],
-      services: ['view-services', 'manage-mechanics'],
-    }),
-    userCount: 1,
-  },
-  {
-    name: 'Cashier',
-    permissions: makeRolePermissions({
-      dashboard: ['sales-summary'],
-      pos: ['process-sale', 'apply-discount', 'manage-shift'],
-      sales: ['view-transactions'],
-    }),
-    userCount: 1,
-  },
-  {
-    name: 'Sales Staff',
-    permissions: makeRolePermissions({
-      dashboard: ['sales-summary', 'sales-chart', 'stock-alerts'],
-      sales: ['view-transactions'],
-      inventory: ['view-stock'],
-      suppliers: ['view-suppliers'],
-      orders: ['view-orders', 'create-return'],
-    }),
-    userCount: 1,
-  },
-];
-
 const PAGE_SIZE_OPTIONS = [5, 10, 25];
 
 export default function UserManagementPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ManagementTab>('users');
-  const [roles, setRoles] = useState<ManagedRole[]>(PREVIEW_ROLES);
+
+  // Live Roles & Permissions state
+  const [permissionModules, setPermissionModules] = useState<
+    PermissionModuleItem[]
+  >([]);
+  const [roles, setRoles] = useState<RoleItem[]>([]);
+  const [rolesLoading, setRolesLoading] = useState(true);
 
   // Live Users KPI & table state
   const [summary, setSummary] = useState<UserSummary>(EMPTY_USER_SUMMARY);
@@ -274,13 +102,53 @@ export default function UserManagementPage() {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Role modal state
   const [roleModalOpen, setRoleModalOpen] = useState(false);
-  const [editingRole, setEditingRole] = useState<ManagedRole | null>(null);
+  const [editingRole, setEditingRole] = useState<RoleItem | null>(null);
   const [roleName, setRoleName] = useState('');
   const [rolePermissions, setRolePermissions] = useState<RoleModulePermission[]>(
     []
   );
   const [roleFormError, setRoleFormError] = useState<string | null>(null);
+  const [savingRole, setSavingRole] = useState(false);
+
+  // Archive role modal state
+  const [archivingRoleTarget, setArchivingRoleTarget] =
+    useState<RoleItem | null>(null);
+  const [archivingRole, setArchivingRole] = useState(false);
+
+  const fetchSummary = useCallback(async () => {
+    try {
+      const res = await usersApi.getSummary();
+      if (res.data) {
+        setSummary(res.data);
+      }
+    } catch {
+      toast.error('Failed to load user summary.');
+    } finally {
+      setSummaryLoaded(true);
+    }
+  }, []);
+
+  const fetchRolesAndCatalog = useCallback(async () => {
+    try {
+      const [catalogRes, rolesRes] = await Promise.all([
+        rolesApi.getPermissionCatalog(),
+        rolesApi.listRoles(),
+      ]);
+      if (catalogRes.data) {
+        setPermissionModules(catalogRes.data);
+      }
+      if (rolesRes.data) {
+        setRoles(rolesRes.data);
+      }
+    } catch {
+      toast.error('Failed to load roles and permissions.');
+    } finally {
+      setRolesLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -292,23 +160,30 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const loadSummary = async () => {
+    const loadInitial = async () => {
       try {
-        const res = await usersApi.getSummary();
-        if (!cancelled && res.data) {
-          setSummary(res.data);
+        const [summaryRes, catalogRes, rolesRes] = await Promise.all([
+          usersApi.getSummary(),
+          rolesApi.getPermissionCatalog(),
+          rolesApi.listRoles(),
+        ]);
+        if (!cancelled) {
+          if (summaryRes.data) setSummary(summaryRes.data);
+          if (catalogRes.data) setPermissionModules(catalogRes.data);
+          if (rolesRes.data) setRoles(rolesRes.data);
         }
       } catch {
         if (!cancelled) {
-          toast.error('Failed to load user summary.');
+          toast.error('Failed to load user management data.');
         }
       } finally {
         if (!cancelled) {
           setSummaryLoaded(true);
+          setRolesLoading(false);
         }
       }
     };
-    void loadSummary();
+    void loadInitial();
     return () => {
       cancelled = true;
     };
@@ -347,8 +222,8 @@ export default function UserManagementPage() {
 
   const currentRole = user?.isRootAdmin ? 'Administrator' : user?.role;
 
-  const openRoleModal = (role?: ManagedRole) => {
-    if (role?.name === 'Administrator') {
+  const openRoleModal = (role?: RoleItem) => {
+    if (role?.isSystemAdmin || role?.name === 'Administrator') {
       toast.info('Administrator access is locked and cannot be changed.');
       return;
     }
@@ -356,11 +231,15 @@ export default function UserManagementPage() {
     setEditingRole(role ?? null);
     setRoleName(role?.name ?? '');
     setRolePermissions(
-      role?.permissions ??
-        ROLE_PERMISSION_MODULES.map((module) => ({
-          module: module.id,
-          actions: module.actions.map((action) => action.id),
-        }))
+      role
+        ? role.permissions.map((p) => ({
+            module: p.module,
+            actions: [...p.actions],
+          }))
+        : permissionModules.map((module) => ({
+            module: module.id,
+            actions: module.actions.map((action) => action.id),
+          }))
     );
     setRoleFormError(null);
     setRoleModalOpen(true);
@@ -385,7 +264,7 @@ export default function UserManagementPage() {
   };
 
   const toggleRoleModule = (moduleId: string) => {
-    const module = ROLE_PERMISSION_MODULES.find((item) => item.id === moduleId);
+    const module = permissionModules.find((item) => item.id === moduleId);
     if (!module) return;
 
     setRolePermissions((current) => {
@@ -399,14 +278,17 @@ export default function UserManagementPage() {
         ? otherModules
         : [
             ...otherModules,
-            { module: moduleId, actions: module.actions.map((action) => action.id) },
+            {
+              module: moduleId,
+              actions: module.actions.map((action) => action.id),
+            },
           ];
     });
     setRoleFormError(null);
   };
 
-  const saveRole = () => {
-    if (editingRole?.name === 'Administrator') {
+  const saveRole = async () => {
+    if (editingRole?.isSystemAdmin || editingRole?.name === 'Administrator') {
       setRoleFormError('Administrator access is locked.');
       return;
     }
@@ -416,7 +298,14 @@ export default function UserManagementPage() {
       setRoleFormError('Enter a role name.');
       return;
     }
-    if (!rolePermissions.some((permission) => permission.actions.length > 0)) {
+    if (normalizedName.toLowerCase() === 'administrator') {
+      setRoleFormError('The Administrator role name is reserved.');
+      return;
+    }
+    const cleanedPermissions = rolePermissions.filter(
+      (permission) => permission.actions.length > 0
+    );
+    if (cleanedPermissions.length === 0) {
       setRoleFormError('Select at least one permission.');
       return;
     }
@@ -424,34 +313,63 @@ export default function UserManagementPage() {
       roles.some(
         (role) =>
           role.name.toLowerCase() === normalizedName.toLowerCase() &&
-          role.name !== editingRole?.name
+          role.roleId !== editingRole?.roleId
       )
     ) {
       setRoleFormError('A role with this name already exists.');
       return;
     }
 
-    if (editingRole) {
-      setRoles((current) =>
-        current.map((role) =>
-          role.name === editingRole.name
-            ? {
-                ...role,
-                name: normalizedName,
-                permissions: rolePermissions,
-              }
-            : role
-        )
-      );
-    } else {
-      setRoles((current) => [
-        ...current,
-        { name: normalizedName, permissions: rolePermissions, userCount: 0 },
-      ]);
+    setSavingRole(true);
+    setRoleFormError(null);
+    try {
+      if (editingRole) {
+        await rolesApi.updateRole(editingRole.roleId, {
+          name: normalizedName,
+          description: editingRole.description,
+          permissions: cleanedPermissions,
+        });
+        toast.success(`Role "${normalizedName}" updated.`);
+      } else {
+        await rolesApi.createRole({
+          name: normalizedName,
+          permissions: cleanedPermissions,
+        });
+        toast.success(`Role "${normalizedName}" created.`);
+      }
+      setRoleModalOpen(false);
+      await Promise.all([fetchRolesAndCatalog(), fetchSummary()]);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to save role.';
+      setRoleFormError(message);
+    } finally {
+      setSavingRole(false);
     }
+  };
 
-    setRoleModalOpen(false);
-    toast.info('Updated in this preview only; backend sync is not connected.');
+  const confirmArchiveRole = async () => {
+    if (!archivingRoleTarget) return;
+    setArchivingRole(true);
+    try {
+      await rolesApi.archiveRole(archivingRoleTarget.roleId);
+      toast.success(`Role "${archivingRoleTarget.name}" archived.`);
+      setArchivingRoleTarget(null);
+      await Promise.all([fetchRolesAndCatalog(), fetchSummary()]);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to archive role.';
+      toast.error(message);
+    } finally {
+      setArchivingRole(false);
+    }
+  };
+
+  const viewUsersInRole = (roleNameTarget: string) => {
+    setRoleFilter(roleNameTarget);
+    setCurrentPage(1);
+    setUsersLoading(true);
+    setActiveTab('users');
   };
 
   const showPreviewNotice = (action: string) => {
@@ -736,121 +654,149 @@ export default function UserManagementPage() {
           <div className="space-y-4 p-4 sm:p-5">
             <div>
               <p className="text-xs text-muted-foreground">
-                {roles.length} roles
+                {rolesLoading
+                  ? 'Loading roles...'
+                  : `${roles.length} ${roles.length === 1 ? 'role' : 'roles'}`}
               </p>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
-              {roles.map((role) => {
-                const isCurrentRole =
-                  currentRole?.toLowerCase() === role.name.toLowerCase();
-                const isAdministrator = role.name === 'Administrator';
-                const permissionModules = role.permissions
-                  .filter((permission) => permission.actions.length > 0)
-                  .map(
-                    (permission) =>
-                      ROLE_PERMISSION_MODULES.find(
-                        (module) => module.id === permission.module
-                      )?.name ?? permission.module
+            {rolesLoading ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-32 animate-pulse rounded-lg border border-border bg-muted/40"
+                  />
+                ))}
+              </div>
+            ) : roles.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-12 text-center">
+                <Shield className="h-7 w-7 text-muted-foreground/60" />
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  No active roles found
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Create a role to configure permissions for your team.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {roles.map((role) => {
+                  const isCurrentRole =
+                    currentRole?.toLowerCase() === role.name.toLowerCase();
+                  const isAdministrator =
+                    role.isSystemAdmin || role.name === 'Administrator';
+                  const permissionModuleNames = role.permissions
+                    .filter((permission) => permission.actions.length > 0)
+                    .map(
+                      (permission) =>
+                        permissionModules.find(
+                          (module) => module.id === permission.module
+                        )?.name ?? permission.module
+                    );
+                  const visiblePermissionModules = permissionModuleNames.slice(
+                    0,
+                    4
                   );
-                const visiblePermissionModules = permissionModules.slice(0, 4);
-                const additionalModuleCount =
-                  permissionModules.length - visiblePermissionModules.length;
+                  const additionalModuleCount =
+                    permissionModuleNames.length -
+                    visiblePermissionModules.length;
 
-                return (
-                  <article
-                    key={role.name}
-                    title={`Permissions: ${permissionModules.join(', ')}`}
-                    className="rounded-lg border border-border bg-card px-4 py-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <h3 className="truncate text-sm font-semibold text-foreground">
-                          {role.name}
-                        </h3>
-                        {isCurrentRole && (
-                          <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300">
-                            Your role
+                  return (
+                    <article
+                      key={role.roleId}
+                      title={`Permissions: ${permissionModuleNames.join(', ')}`}
+                      className="rounded-lg border border-border bg-card px-4 py-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <h3 className="truncate text-sm font-semibold text-foreground">
+                            {role.name}
+                          </h3>
+                          {isCurrentRole && (
+                            <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300">
+                              Your role
+                            </span>
+                          )}
+                          {isAdministrator && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                              <LockKeyhole className="h-3 w-3" />
+                              Full access
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {role.userCount}{' '}
+                          {role.userCount === 1 ? 'user' : 'users'}
+                        </span>
+                      </div>
+
+                      <div
+                        className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1"
+                        aria-label="Role modules"
+                      >
+                        {visiblePermissionModules.map((module) => (
+                          <span
+                            key={module}
+                            className="truncate text-xs text-muted-foreground"
+                          >
+                            {module}
                           </span>
-                        )}
-                        {isAdministrator && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                            <LockKeyhole className="h-3 w-3" />
-                            Full access
+                        ))}
+                        {additionalModuleCount > 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            +{additionalModuleCount} more modules
                           </span>
                         )}
                       </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {role.userCount}{' '}
-                        {role.userCount === 1 ? 'user' : 'users'}
-                      </span>
-                    </div>
 
-                    <div
-                      className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1"
-                      aria-label="Role modules"
-                    >
-                      {visiblePermissionModules.map((module) => (
-                        <span
-                          key={module}
-                          className="truncate text-xs text-muted-foreground"
-                        >
-                          {module}
-                        </span>
-                      ))}
-                      {additionalModuleCount > 0 && (
-                        <span
-                          className="text-xs text-muted-foreground"
-                        >
-                          +{additionalModuleCount} more modules
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-end gap-1 border-t border-border pt-2">
-                      {!isAdministrator && (
+                      <div className="mt-3 flex items-center justify-end gap-1 border-t border-border pt-2">
+                        {!isAdministrator && (
+                          <button
+                            type="button"
+                            onClick={() => openRoleModal(role)}
+                            title={`Edit ${role.name}`}
+                            aria-label={`Edit ${role.name}`}
+                            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => openRoleModal(role)}
-                          title={`Edit ${role.name}`}
-                          aria-label={`Edit ${role.name}`}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          onClick={() => viewUsersInRole(role.name)}
+                          title={`View users in ${role.name}`}
+                          aria-label={`View users in ${role.name}`}
+                          className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Users className="h-4 w-4" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => showPreviewNotice('Viewing role users')}
-                        title={`View users in ${role.name}`}
-                        aria-label={`View users in ${role.name}`}
-                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      >
-                        <Users className="h-4 w-4" />
-                      </button>
-                      {!isCurrentRole && !isAdministrator && (
-                        <button
-                          type="button"
-                          onClick={() => showPreviewNotice('Archiving roles')}
-                          title={`Archive ${role.name}`}
-                          aria-label={`Archive ${role.name}`}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
-                        >
-                          <Archive className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                        {!isCurrentRole && !isAdministrator && (
+                          <button
+                            type="button"
+                            onClick={() => setArchivingRoleTarget(role)}
+                            title={`Archive ${role.name}`}
+                            aria-label={`Archive ${role.name}`}
+                            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </section>
 
       <BaseModal
         isOpen={roleModalOpen}
-        onClose={() => setRoleModalOpen(false)}
+        onClose={() => {
+          if (!savingRole) setRoleModalOpen(false);
+        }}
         title={editingRole ? 'Edit Role' : 'Add Role'}
         maxWidth="5xl"
       >
@@ -858,7 +804,7 @@ export default function UserManagementPage() {
           className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
-            saveRole();
+            void saveRole();
           }}
         >
           <div className="space-y-2">
@@ -878,6 +824,7 @@ export default function UserManagementPage() {
               }}
               maxLength={60}
               autoFocus
+              disabled={savingRole}
               className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
             />
           </div>
@@ -888,7 +835,7 @@ export default function UserManagementPage() {
             </legend>
             <div className="max-h-[55vh] overflow-y-auto rounded-lg border border-border">
               <div className="divide-y divide-border/70">
-                {ROLE_PERMISSION_MODULES.map((module) => {
+                {permissionModules.map((module) => {
                   const selectedModule = rolePermissions.find(
                     (permission) => permission.module === module.id
                   );
@@ -903,7 +850,10 @@ export default function UserManagementPage() {
                           <input
                             type="checkbox"
                             aria-label={`Select all ${module.name} permissions`}
-                            checked={selectedCount === module.actions.length}
+                            checked={
+                              module.actions.length > 0 &&
+                              selectedCount === module.actions.length
+                            }
                             ref={(element) => {
                               if (element) {
                                 element.indeterminate =
@@ -912,6 +862,7 @@ export default function UserManagementPage() {
                               }
                             }}
                             onChange={() => toggleRoleModule(module.id)}
+                            disabled={savingRole}
                             className="h-4 w-4 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100"
                           />
                           <span>{module.name}</span>
@@ -935,6 +886,7 @@ export default function UserManagementPage() {
                               onChange={() =>
                                 toggleRolePermission(module.id, action.id)
                               }
+                              disabled={savingRole}
                               className="h-4 w-4 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100"
                             />
                             <span>{action.name}</span>
@@ -958,18 +910,58 @@ export default function UserManagementPage() {
             <button
               type="button"
               onClick={() => setRoleModalOpen(false)}
-              className="h-9 rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
+              disabled={savingRole}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="h-9 rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              disabled={savingRole}
+              className="h-9 cursor-pointer rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
-              Save Role
+              {savingRole ? 'Saving...' : 'Save Role'}
             </button>
           </div>
         </form>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={archivingRoleTarget !== null}
+        onClose={() => {
+          if (!archivingRole) setArchivingRoleTarget(null);
+        }}
+        title="Archive Role"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Archive{' '}
+            <span className="font-semibold text-foreground">
+              {archivingRoleTarget?.name}
+            </span>
+            ? Archived roles are removed from active user management and cannot
+            be assigned to new users.
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setArchivingRoleTarget(null)}
+              disabled={archivingRole}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmArchiveRole()}
+              disabled={archivingRole}
+              className="h-9 cursor-pointer rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50"
+            >
+              {archivingRole ? 'Archiving...' : 'Archive Role'}
+            </button>
+          </div>
+        </div>
       </BaseModal>
     </div>
   );

@@ -17,16 +17,32 @@ import {
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '../utils/cn';
 
-const MODULE_PERMISSION_MAP: Record<string, string> = {
-  'Orders and Return': 'Orders',
-  'Users & Roles': 'User Management',
-  'Audit Log': 'Audit Log',
-  Archive: 'Archive',
-  Reports: 'Reports',
-  Forecasting: 'Forecasting',
-  'Stock Prediction': 'Stock Prediction',
-  Services: 'Mechanic Services',
-  'Products (Master List)': 'Products',
+const MENU_PERMISSION_RULES: Record<
+  string,
+  { module: string; action?: string; legacyModule?: string }
+> = {
+  Dashboard: { module: 'dashboard', legacyModule: 'Dashboard' },
+  'POS Terminal': { module: 'pos', legacyModule: 'Sales' },
+  Sales: { module: 'sales', legacyModule: 'Sales' },
+  Services: { module: 'services', legacyModule: 'Mechanic Services' },
+  Inventory: { module: 'inventory', legacyModule: 'Inventory' },
+  'Products (Master List)': { module: 'products', legacyModule: 'Products' },
+  Suppliers: { module: 'suppliers', legacyModule: 'Suppliers' },
+  'Orders and Return': { module: 'orders', legacyModule: 'Orders' },
+  Forecasting: {
+    module: 'forecasting',
+    action: 'view-forecasting',
+    legacyModule: 'Forecasting',
+  },
+  'Stock Prediction': {
+    module: 'forecasting',
+    action: 'view-stock-prediction',
+    legacyModule: 'Stock Prediction',
+  },
+  Reports: { module: 'reports', legacyModule: 'Reports' },
+  Archive: { module: 'archive', legacyModule: 'Archive' },
+  'Users & Roles': { module: 'users', legacyModule: 'User Management' },
+  'Audit Log': { module: 'audit-log', legacyModule: 'Audit Log' },
 };
 
 interface SidebarProps {
@@ -55,7 +71,13 @@ export function Sidebar({
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
 
   const visibleSections = useMemo(() => {
-    if (!user || user.isRootAdmin) return sections;
+    if (
+      !user ||
+      user.isRootAdmin ||
+      user.role?.toLowerCase() === 'administrator'
+    ) {
+      return sections;
+    }
 
     const permissionEntries = Object.keys(user.permissions ?? {});
     if (permissionEntries.length === 0) {
@@ -63,9 +85,24 @@ export function Sidebar({
     }
 
     const canView = (menuName: string) => {
-      const target = MODULE_PERMISSION_MAP[menuName] ?? menuName;
-      const actions = user.permissions?.[target];
-      return actions?.some((a) => a.toLowerCase() === 'view') ?? false;
+      const rule = MENU_PERMISSION_RULES[menuName];
+      if (!rule) return true;
+
+      const actions = user.permissions?.[rule.module];
+      if (actions && actions.length > 0) {
+        if (rule.action) {
+          return actions.some(
+            (a) => a.toLowerCase() === rule.action?.toLowerCase()
+          );
+        }
+        return true;
+      }
+
+      if (rule.legacyModule) {
+        const legacyActions = user.permissions?.[rule.legacyModule];
+        return legacyActions?.some((a) => a.toLowerCase() === 'view') ?? false;
+      }
+      return false;
     };
 
     return sections

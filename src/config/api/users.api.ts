@@ -36,6 +36,37 @@ export interface UsersQueryParams {
   search?: string;
 }
 
+export interface PermissionActionItem {
+  id: string;
+  name: string;
+}
+
+export interface PermissionModuleItem {
+  id: string;
+  name: string;
+  actions: PermissionActionItem[];
+}
+
+export interface RoleModulePermission {
+  module: string;
+  actions: string[];
+}
+
+export interface RoleItem {
+  roleId: number;
+  name: string;
+  description: string | null;
+  isSystemAdmin: boolean;
+  userCount: number;
+  permissions: RoleModulePermission[];
+}
+
+export interface SaveRolePayload {
+  name: string;
+  description?: string | null;
+  permissions: RoleModulePermission[];
+}
+
 function buildQuery(params: UsersQueryParams): string {
   const query = new URLSearchParams();
   if (params.page) query.set('page', String(params.page));
@@ -55,4 +86,20 @@ export const usersApi = {
 
   listUsers: (params: UsersQueryParams = {}) =>
     apiClient.get<PagedUsersResponse>(`/users${buildQuery(params)}`),
+};
+
+export const rolesApi = {
+  getPermissionCatalog: () =>
+    apiClient.get<PermissionModuleItem[]>('/roles/permissions'),
+
+  listRoles: () => apiClient.get<RoleItem[]>('/roles'),
+
+  createRole: (payload: SaveRolePayload) =>
+    apiClient.post<RoleItem>('/roles', payload),
+
+  updateRole: (roleId: number, payload: SaveRolePayload) =>
+    apiClient.put<RoleItem>(`/roles/${roleId}`, payload),
+
+  archiveRole: (roleId: number) =>
+    apiClient.put<void>(`/roles/${roleId}/archive`),
 };
