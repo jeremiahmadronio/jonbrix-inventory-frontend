@@ -17,13 +17,16 @@ type AuthView = 'login' | 'forgot-password';
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, login } = useAuth();
+  const { user, isAuthenticated, login } = useAuth();
   const [view, setView] = useState<AuthView>('login');
   const [error, setError] = useState<string | null>(null);
   const [hasSessionConflict, setHasSessionConflict] = useState(false);
   const [loading, setLoading] = useState(false);
 
   if (isAuthenticated) {
+    if (user?.mustChangePassword) {
+      return <Navigate to="/change-password" replace />;
+    }
     const redirectTo =
       (location.state as { from?: string } | null)?.from || '/dashboard';
     return <Navigate to={redirectTo} replace />;
@@ -48,6 +51,12 @@ export function LoginPage() {
         password,
         forceDisconnect,
       });
+
+      if (result.mustChangePassword || result.user.mustChangePassword) {
+        toast.info('Please set a new password to finish signing in.');
+        navigate('/change-password', { replace: true });
+        return;
+      }
 
       toast.success(`Welcome back, ${result.user.fullName || result.user.username}!`);
       const isCashier = result.user.role?.trim().toLowerCase() === 'cashier';

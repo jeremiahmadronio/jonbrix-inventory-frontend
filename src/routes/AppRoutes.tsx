@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PagePlaceholder } from '../components/ui';
 import ArchivePage from '../features/archive/ArchivePage';
 import AuditLogPage from '../features/audit-log/AuditLogPage';
+import ForceChangePasswordPage from '../features/auth/ForceChangePasswordPage';
 import LoginPage from '../features/auth/LoginPage';
 import DashboardPage from '../features/dashboard/DashboardPage';
 import InventoryPage from '../features/inventory/InventoryPage';
@@ -20,6 +21,15 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute>
+            <ForceChangePasswordPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/pos"

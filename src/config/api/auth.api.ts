@@ -10,7 +10,14 @@ export interface AuthUser {
   role: string;
   avatarUrl: string | null;
   isRootAdmin: boolean;
+  mustChangePassword?: boolean;
   permissions: Record<string, string[]>;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 export interface LoginPayload {
@@ -61,4 +68,7 @@ export const authApi = {
     ),
 
   heartbeat: () => apiClient.post<void>(`${AUTH_ENDPOINT}/heartbeat`),
+
+  changePassword: (payload: ChangePasswordPayload) =>
+    apiClient.post<AuthUser>(`${AUTH_ENDPOINT}/change-password`, payload),
 };

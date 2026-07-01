@@ -3,12 +3,15 @@ import {
   Archive,
   ChevronDown,
   Clock,
+  KeyRound,
+  Lock,
   LockKeyhole,
   Pencil,
   Plus,
   Search,
   Shield,
   Trash2,
+  Unlock,
   UserCheck,
   UserRound,
   Users,
@@ -102,6 +105,31 @@ export default function UserManagementPage() {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [usersReloadKey, setUsersReloadKey] = useState(0);
+
+  // Add / Edit User modal state
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserListItem | null>(null);
+  const [userFullName, setUserFullName] = useState('');
+  const [userUsername, setUserUsername] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [userRoleId, setUserRoleId] = useState<string>('');
+  const [userFormError, setUserFormError] = useState<string | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
+
+  // Archive / Delete / Reset Password / Lock User modal state
+  const [archivingUserTarget, setArchivingUserTarget] =
+    useState<UserListItem | null>(null);
+  const [archivingUser, setArchivingUser] = useState(false);
+  const [deletingUserTarget, setDeletingUserTarget] =
+    useState<UserListItem | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
+  const [resetPasswordTarget, setResetPasswordTarget] =
+    useState<UserListItem | null>(null);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [lockToggleTarget, setLockToggleTarget] =
+    useState<UserListItem | null>(null);
+  const [togglingLock, setTogglingLock] = useState(false);
 
   // Role modal state
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -218,7 +246,14 @@ export default function UserManagementPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, currentPage, itemsPerPage, roleFilter, debouncedSearch]);
+  }, [
+    activeTab,
+    currentPage,
+    itemsPerPage,
+    roleFilter,
+    debouncedSearch,
+    usersReloadKey,
+  ]);
 
   const currentRole = user?.isRootAdmin ? 'Administrator' : user?.role;
 
@@ -365,15 +400,178 @@ export default function UserManagementPage() {
     }
   };
 
+  const openUserModal = (target?: UserListItem) => {
+    setEditingUser(target ?? null);
+    setUserFullName(target?.fullName ?? '');
+    setUserUsername(target?.username ?? '');
+    setUserEmail(target?.email ?? '');
+    if (target?.roleId) {
+      setUserRoleId(String(target.roleId));
+    } else {
+      const defaultRole =
+        roles.find((r) => !r.isSystemAdmin) ?? roles[0] ?? null;
+      setUserRoleId(defaultRole ? String(defaultRole.roleId) : '');
+    }
+    setUserFormError(null);
+    setUserModalOpen(true);
+  };
+
+  const saveUser = async () => {
+    const trimmedFullName = userFullName.trim();
+    const trimmedUsername = userUsername.trim();
+    const trimmedEmail = userEmail.trim();
+    const parsedRoleId = Number(userRoleId);
+
+    if (!trimmedFullName) {
+      setUserFormError('Full name is required.');
+      return;
+    }
+    if (!trimmedUsername) {
+      setUserFormError('Username is required.');
+      return;
+    }
+    if (trimmedUsername.length < 3) {
+      setUserFormError('Username must be at least 3 characters.');
+      return;
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+      setUserFormError(
+        'Username may only contain letters, numbers, dots, underscores, and hyphens.'
+      );
+      return;
+    }
+    if (!editingUser && !trimmedEmail) {
+      setUserFormError(
+        'Email is required so the temporary password can be sent.'
+      );
+      return;
+    }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setUserFormError('Enter a valid email address.');
+      return;
+    }
+    if (!parsedRoleId) {
+      setUserFormError('Select a role.');
+      return;
+    }
+
+    setSavingUser(true);
+    setUserFormError(null);
+    try {
+      if (editingUser) {
+        await usersApi.updateUser(editingUser.userId, {
+          username: trimmedUsername,
+          fullName: trimmedFullName,
+          email: trimmedEmail || null,
+          roleId: parsedRoleId,
+        });
+        toast.success(`User "${trimmedUsername}" updated.`);
+      } else {
+        await usersApi.createUser({
+          username: trimmedUsername,
+          fullName: trimmedFullName,
+          email: trimmedEmail,
+          roleId: parsedRoleId,
+        });
+        toast.success(
+          `User "${trimmedUsername}" created. Temporary password sent to ${trimmedEmail}.`
+        );
+      }
+      setUserModalOpen(false);
+      setUsersReloadKey((prev) => prev + 1);
+      await Promise.all([fetchSummary(), fetchRolesAndCatalog()]);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to save user.';
+      setUserFormError(message);
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const confirmResetPassword = async () => {
+    if (!resetPasswordTarget) return;
+    setResettingPassword(true);
+    try {
+      await usersApi.resetPassword(resetPasswordTarget.userId);
+      toast.success(
+        `Password reset for "${resetPasswordTarget.username}". New temporary password sent to ${resetPasswordTarget.email}.`
+      );
+      setResetPasswordTarget(null);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to reset password.';
+      toast.error(message);
+    } finally {
+      setResettingPassword(false);
+    }
+  };
+
+  const confirmToggleLockUser = async () => {
+    if (!lockToggleTarget) return;
+    setTogglingLock(true);
+    try {
+      if (lockToggleTarget.isLocked) {
+        await usersApi.unlockUser(lockToggleTarget.userId);
+        toast.success(`Account "${lockToggleTarget.username}" unlocked.`);
+      } else {
+        await usersApi.lockUser(lockToggleTarget.userId);
+        toast.success(`Account "${lockToggleTarget.username}" locked.`);
+      }
+      setLockToggleTarget(null);
+      setUsersReloadKey((prev) => prev + 1);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to update account lock status.';
+      toast.error(message);
+    } finally {
+      setTogglingLock(false);
+    }
+  };
+
+  const confirmArchiveUser = async () => {
+    if (!archivingUserTarget) return;
+    setArchivingUser(true);
+    try {
+      await usersApi.archiveUser(archivingUserTarget.userId);
+      toast.success(`User "${archivingUserTarget.username}" archived.`);
+      setArchivingUserTarget(null);
+      setUsersReloadKey((prev) => prev + 1);
+      await Promise.all([fetchSummary(), fetchRolesAndCatalog()]);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to archive user.';
+      toast.error(message);
+    } finally {
+      setArchivingUser(false);
+    }
+  };
+
+  const confirmDeleteUser = async () => {
+    if (!deletingUserTarget) return;
+    setDeletingUser(true);
+    try {
+      await usersApi.deleteUser(deletingUserTarget.userId);
+      toast.success(
+        `User "${deletingUserTarget.username}" moved to Deleted Folder.`
+      );
+      setDeletingUserTarget(null);
+      setUsersReloadKey((prev) => prev + 1);
+      await Promise.all([fetchSummary(), fetchRolesAndCatalog()]);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to delete user.';
+      toast.error(message);
+    } finally {
+      setDeletingUser(false);
+    }
+  };
+
   const viewUsersInRole = (roleNameTarget: string) => {
     setRoleFilter(roleNameTarget);
     setCurrentPage(1);
     setUsersLoading(true);
     setActiveTab('users');
-  };
-
-  const showPreviewNotice = (action: string) => {
-    toast.info(`${action} will be available when user-management APIs are connected.`);
   };
 
   return (
@@ -390,11 +588,9 @@ export default function UserManagementPage() {
         <button
           type="button"
           onClick={() =>
-            activeTab === 'users'
-              ? showPreviewNotice('Adding users')
-              : openRoleModal()
+            activeTab === 'users' ? openUserModal() : openRoleModal()
           }
-          className="inline-flex h-9 items-center gap-2 self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          className="inline-flex h-9 cursor-pointer items-center gap-2 self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           <Plus className="h-4 w-4" />
           {activeTab === 'users' ? 'Add User' : 'Add Role'}
@@ -583,9 +779,15 @@ export default function UserManagementPage() {
                             {item.roleName}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 sm:px-5">
-                            <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
-                              {item.status}
-                            </span>
+                            {item.isLocked ? (
+                              <span className="inline-flex items-center rounded-full border border-red-200/80 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400">
+                                Locked
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
+                                {item.status}
+                              </span>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground sm:px-5">
                             {formatLastLogin(item.lastLoginAt)}
@@ -594,37 +796,69 @@ export default function UserManagementPage() {
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  showPreviewNotice('Editing users')
-                                }
+                                onClick={() => openUserModal(item)}
                                 title={`Edit ${item.username}`}
                                 aria-label={`Edit ${item.username}`}
                                 className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  showPreviewNotice('Archiving users')
-                                }
-                                title={`Archive ${item.username}`}
-                                aria-label={`Archive ${item.username}`}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
-                              >
-                                <Archive className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  showPreviewNotice('Deleting users')
-                                }
-                                title={`Delete ${item.username}`}
-                                aria-label={`Delete ${item.username}`}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                              {item.userId !== user?.userId && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setResetPasswordTarget(item)}
+                                    title={`Reset password for ${item.username}`}
+                                    aria-label={`Reset password for ${item.username}`}
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                                  >
+                                    <KeyRound className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setLockToggleTarget(item)}
+                                    title={
+                                      item.isLocked
+                                        ? `Unlock ${item.username}`
+                                        : `Lock ${item.username}`
+                                    }
+                                    aria-label={
+                                      item.isLocked
+                                        ? `Unlock ${item.username}`
+                                        : `Lock ${item.username}`
+                                    }
+                                    className={`rounded-md p-1.5 text-muted-foreground transition-colors cursor-pointer ${
+                                      item.isLocked
+                                        ? 'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
+                                        : 'hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400'
+                                    }`}
+                                  >
+                                    {item.isLocked ? (
+                                      <Unlock className="h-4 w-4" />
+                                    ) : (
+                                      <Lock className="h-4 w-4" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setArchivingUserTarget(item)}
+                                    title={`Archive ${item.username}`}
+                                    aria-label={`Archive ${item.username}`}
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
+                                  >
+                                    <Archive className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingUserTarget(item)}
+                                    title={`Delete ${item.username}`}
+                                    aria-label={`Delete ${item.username}`}
+                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -959,6 +1193,350 @@ export default function UserManagementPage() {
               className="h-9 cursor-pointer rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50"
             >
               {archivingRole ? 'Archiving...' : 'Archive Role'}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={userModalOpen}
+        onClose={() => {
+          if (!savingUser) setUserModalOpen(false);
+        }}
+        title={editingUser ? 'Edit User' : 'Add User'}
+        maxWidth="lg"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveUser();
+          }}
+        >
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="user-full-name"
+                className="text-sm font-medium text-foreground"
+              >
+                Full Name <span className="text-red-500">*</span>
+              </label>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {userFullName.length}/120
+              </span>
+            </div>
+            <input
+              id="user-full-name"
+              type="text"
+              value={userFullName}
+              onChange={(event) => {
+                setUserFullName(event.target.value);
+                setUserFormError(null);
+              }}
+              maxLength={120}
+              placeholder="e.g. Juan Dela Cruz"
+              autoFocus
+              disabled={savingUser}
+              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="user-username"
+                className="text-sm font-medium text-foreground"
+              >
+                Username <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="user-username"
+                type="text"
+                value={userUsername}
+                onChange={(event) => {
+                  setUserUsername(event.target.value);
+                  setUserFormError(null);
+                }}
+                maxLength={50}
+                placeholder="e.g. cashier01"
+                disabled={savingUser}
+                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="user-role"
+                className="text-sm font-medium text-foreground"
+              >
+                Role <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <select
+                  id="user-role"
+                  value={userRoleId}
+                  onChange={(event) => {
+                    setUserRoleId(event.target.value);
+                    setUserFormError(null);
+                  }}
+                  disabled={savingUser}
+                  className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-input bg-background pl-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+                >
+                  <option value="" disabled>
+                    Select a role
+                  </option>
+                  {roles.map((role) => (
+                    <option key={role.roleId} value={role.roleId}>
+                      {role.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="user-email"
+              className="text-sm font-medium text-foreground"
+            >
+              Email{' '}
+              {editingUser ? (
+                <span className="text-xs font-normal text-muted-foreground">
+                  (Optional)
+                </span>
+              ) : (
+                <span className="text-red-500">*</span>
+              )}
+            </label>
+            <input
+              id="user-email"
+              type="email"
+              value={userEmail}
+              onChange={(event) => {
+                setUserEmail(event.target.value);
+                setUserFormError(null);
+              }}
+              maxLength={255}
+              placeholder="e.g. juan@gmail.com"
+              disabled={savingUser}
+              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+            />
+            {!editingUser && (
+              <p className="text-xs text-muted-foreground">
+                A temporary password will be automatically generated and sent to
+                this email. The user will be required to change it on first
+                sign-in.
+              </p>
+            )}
+          </div>
+
+          {userFormError && (
+            <p role="alert" className="text-xs font-medium text-red-600">
+              {userFormError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setUserModalOpen(false)}
+              disabled={savingUser}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingUser}
+              className="h-9 cursor-pointer rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              {savingUser
+                ? 'Saving...'
+                : editingUser
+                  ? 'Save Changes'
+                  : 'Create User'}
+            </button>
+          </div>
+        </form>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={archivingUserTarget !== null}
+        onClose={() => {
+          if (!archivingUser) setArchivingUserTarget(null);
+        }}
+        title="Archive User"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Archive{' '}
+            <span className="font-semibold text-foreground">
+              {archivingUserTarget?.fullName} ({archivingUserTarget?.username})
+            </span>
+            ? Archived users can no longer sign in and will be moved out of the
+            active users list.
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setArchivingUserTarget(null)}
+              disabled={archivingUser}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmArchiveUser()}
+              disabled={archivingUser}
+              className="h-9 cursor-pointer rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50"
+            >
+              {archivingUser ? 'Archiving...' : 'Archive User'}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={deletingUserTarget !== null}
+        onClose={() => {
+          if (!deletingUser) setDeletingUserTarget(null);
+        }}
+        title="Delete User"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Move{' '}
+            <span className="font-semibold text-foreground">
+              {deletingUserTarget?.fullName} ({deletingUserTarget?.username})
+            </span>{' '}
+            to the Deleted Folder? Their account will be deactivated immediately
+            and removed from active users.
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setDeletingUserTarget(null)}
+              disabled={deletingUser}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmDeleteUser()}
+              disabled={deletingUser}
+              className="h-9 cursor-pointer rounded-lg bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+            >
+              {deletingUser ? 'Deleting...' : 'Move to Trash'}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={resetPasswordTarget !== null}
+        onClose={() => {
+          if (!resettingPassword) setResetPasswordTarget(null);
+        }}
+        title="Reset Password"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Generate a new temporary password for{' '}
+            <span className="font-semibold text-foreground">
+              {resetPasswordTarget?.fullName} ({resetPasswordTarget?.username})
+            </span>
+            ? It will be emailed to{' '}
+            <span className="font-medium text-foreground">
+              {resetPasswordTarget?.email || 'their registered email'}
+            </span>{' '}
+            and they will be required to set a new password on their next login.
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setResetPasswordTarget(null)}
+              disabled={resettingPassword}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmResetPassword()}
+              disabled={resettingPassword}
+              className="h-9 cursor-pointer rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              {resettingPassword ? 'Sending...' : 'Send Temporary Password'}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={lockToggleTarget !== null}
+        onClose={() => {
+          if (!togglingLock) setLockToggleTarget(null);
+        }}
+        title={
+          lockToggleTarget?.isLocked ? 'Unlock Account' : 'Lock Account'
+        }
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {lockToggleTarget?.isLocked ? (
+              <>
+                Unlock{' '}
+                <span className="font-semibold text-foreground">
+                  {lockToggleTarget.fullName} ({lockToggleTarget.username})
+                </span>
+                ? This will restore their sign-in access and reset their failed
+                login attempts.
+              </>
+            ) : (
+              <>
+                Lock{' '}
+                <span className="font-semibold text-foreground">
+                  {lockToggleTarget?.fullName} ({lockToggleTarget?.username})
+                </span>
+                ? They will be signed out immediately and blocked from logging
+                in until unlocked by an administrator.
+              </>
+            )}
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setLockToggleTarget(null)}
+              disabled={togglingLock}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmToggleLockUser()}
+              disabled={togglingLock}
+              className={`h-9 cursor-pointer rounded-lg px-4 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${
+                lockToggleTarget?.isLocked
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-red-600 hover:bg-red-700'
+              }`}
+            >
+              {togglingLock
+                ? lockToggleTarget?.isLocked
+                  ? 'Unlocking...'
+                  : 'Locking...'
+                : lockToggleTarget?.isLocked
+                  ? 'Unlock Account'
+                  : 'Lock Account'}
             </button>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { PageContentSkeleton } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -17,6 +17,14 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  const isChangePasswordRoute = location.pathname === '/change-password';
+  if (user?.mustChangePassword && !isChangePasswordRoute) {
+    return <Navigate to="/change-password" replace />;
+  }
+  if (!user?.mustChangePassword && isChangePasswordRoute) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;

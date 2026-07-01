@@ -17,6 +17,7 @@ export interface UserListItem {
   roleId: number | null;
   roleName: string;
   status: string;
+  isLocked: boolean;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -34,6 +35,20 @@ export interface UsersQueryParams {
   size?: number;
   role?: string;
   search?: string;
+}
+
+export interface CreateUserPayload {
+  username: string;
+  fullName: string;
+  email: string;
+  roleId: number;
+}
+
+export interface UpdateUserPayload {
+  username: string;
+  fullName: string;
+  email?: string | null;
+  roleId: number;
 }
 
 export interface PermissionActionItem {
@@ -86,6 +101,26 @@ export const usersApi = {
 
   listUsers: (params: UsersQueryParams = {}) =>
     apiClient.get<PagedUsersResponse>(`/users${buildQuery(params)}`),
+
+  createUser: (payload: CreateUserPayload) =>
+    apiClient.post<UserListItem>('/users', payload),
+
+  updateUser: (userId: number, payload: UpdateUserPayload) =>
+    apiClient.put<UserListItem>(`/users/${userId}`, payload),
+
+  archiveUser: (userId: number) =>
+    apiClient.put<void>(`/users/${userId}/archive`),
+
+  resetPassword: (userId: number) =>
+    apiClient.post<void>(`/users/${userId}/reset-password`),
+
+  lockUser: (userId: number) =>
+    apiClient.put<UserListItem>(`/users/${userId}/lock`),
+
+  unlockUser: (userId: number) =>
+    apiClient.put<UserListItem>(`/users/${userId}/unlock`),
+
+  deleteUser: (userId: number) => apiClient.delete<void>(`/users/${userId}`),
 };
 
 export const rolesApi = {
