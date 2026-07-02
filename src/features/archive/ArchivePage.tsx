@@ -29,8 +29,10 @@ import {
   type ArchivedMechanicItem,
   type ArchivedOrderItem,
   type ArchivedProductItem,
+  type ArchivedRoleItem,
   type ArchivedSupplierItem,
   type ArchivedSupplierReturnItem,
+  type ArchivedUserItem,
   type ArchiveStage,
 } from '../../config/api/archive.api';
 
@@ -54,7 +56,9 @@ type PendingAction = {
     | 'orders'
     | 'supplier-returns'
     | 'customer-returns'
-    | 'services';
+    | 'services'
+    | 'users'
+    | 'roles';
   kind: 'restore' | 'archive' | 'trash' | 'delete';
   id: number;
   name: string;
@@ -151,6 +155,24 @@ const SERVICE_ARCHIVE_COLUMNS: TableSkeletonColumn[] = [
   { header: 'Actions', align: 'right', widthClass: 'w-20' },
 ];
 
+const USER_ARCHIVE_COLUMNS: TableSkeletonColumn[] = [
+  { header: 'User ID', widthClass: 'w-24' },
+  { header: 'Username', widthClass: 'w-28' },
+  { header: 'Full Name', widthClass: 'w-40' },
+  { header: 'Email', widthClass: 'w-44' },
+  { header: 'Role', widthClass: 'w-28' },
+  { header: 'Status', widthClass: 'w-24' },
+  { header: 'Actions', align: 'right', widthClass: 'w-20' },
+];
+
+const ROLE_ARCHIVE_COLUMNS: TableSkeletonColumn[] = [
+  { header: 'Role Name', widthClass: 'w-36' },
+  { header: 'Description', widthClass: 'w-56' },
+  { header: 'Permissions', align: 'right', widthClass: 'w-28' },
+  { header: 'Status', widthClass: 'w-24' },
+  { header: 'Actions', align: 'right', widthClass: 'w-20' },
+];
+
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -217,6 +239,16 @@ export default function ArchivePage() {
   const [serviceItems, setServiceItems] = useState<ArchivedMechanicItem[]>([]);
   const [servicesLoading, setServicesLoading] = useState(false);
   const [servicesTotal, setServicesTotal] = useState(0);
+
+  // Users archive table state
+  const [userItems, setUserItems] = useState<ArchivedUserItem[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersTotal, setUsersTotal] = useState(0);
+
+  // Roles archive table state
+  const [roleItems, setRoleItems] = useState<ArchivedRoleItem[]>([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [rolesTotal, setRolesTotal] = useState(0);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -495,6 +527,70 @@ export default function ArchivePage() {
     };
   }, [category, stage, currentPage, itemsPerPage, debouncedSearch, refreshTick]);
 
+  // Load archived / deleted users when users tab is active
+  useEffect(() => {
+    if (category !== 'users') return;
+    let cancelled = false;
+    const loadUsers = async () => {
+      try {
+        const res = await archiveApi.listUsers({
+          stage,
+          page: currentPage,
+          size: itemsPerPage,
+          search: debouncedSearch || undefined,
+        });
+        if (!cancelled && res.data) {
+          setUserItems(res.data.items);
+          setUsersTotal(res.data.totalItems);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error('Failed to load archived users.');
+        }
+      } finally {
+        if (!cancelled) {
+          setUsersLoading(false);
+        }
+      }
+    };
+    void loadUsers();
+    return () => {
+      cancelled = true;
+    };
+  }, [category, stage, currentPage, itemsPerPage, debouncedSearch, refreshTick]);
+
+  // Load archived / deleted roles when roles tab is active
+  useEffect(() => {
+    if (category !== 'roles') return;
+    let cancelled = false;
+    const loadRoles = async () => {
+      try {
+        const res = await archiveApi.listRoles({
+          stage,
+          page: currentPage,
+          size: itemsPerPage,
+          search: debouncedSearch || undefined,
+        });
+        if (!cancelled && res.data) {
+          setRoleItems(res.data.items);
+          setRolesTotal(res.data.totalItems);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error('Failed to load archived roles.');
+        }
+      } finally {
+        if (!cancelled) {
+          setRolesLoading(false);
+        }
+      }
+    };
+    void loadRoles();
+    return () => {
+      cancelled = true;
+    };
+  }, [category, stage, currentPage, itemsPerPage, debouncedSearch, refreshTick]);
+
   const handleViewChange = (nextView: ArchiveView) => {
     if (nextView === view) return;
     if (category === 'inventory') {
@@ -511,6 +607,10 @@ export default function ArchivePage() {
       setCustomerReturnsLoading(true);
     } else if (category === 'services') {
       setServicesLoading(true);
+    } else if (category === 'users') {
+      setUsersLoading(true);
+    } else if (category === 'roles') {
+      setRolesLoading(true);
     }
     setView(nextView);
     setCurrentPage(1);
@@ -532,6 +632,10 @@ export default function ArchivePage() {
       setCustomerReturnsLoading(true);
     } else if (nextCategory === 'services') {
       setServicesLoading(true);
+    } else if (nextCategory === 'users') {
+      setUsersLoading(true);
+    } else if (nextCategory === 'roles') {
+      setRolesLoading(true);
     }
     setCategory(nextCategory);
     setSearchTerm('');
@@ -586,6 +690,12 @@ export default function ArchivePage() {
           setRefreshTick((t) => t + 1);
         } else if (category === 'services') {
           setServicesLoading(true);
+          setRefreshTick((t) => t + 1);
+        } else if (category === 'users') {
+          setUsersLoading(true);
+          setRefreshTick((t) => t + 1);
+        } else if (category === 'roles') {
+          setRolesLoading(true);
           setRefreshTick((t) => t + 1);
         }
       }
@@ -707,7 +817,7 @@ export default function ArchivePage() {
         setPendingAction(null);
         setCustomerReturnsLoading(true);
         setRefreshTick((t) => t + 1);
-      } else {
+      } else if (entity === 'services') {
         if (kind === 'restore') {
           await archiveApi.restoreService(id);
           toast.success(`Restored mechanic "${name}" to active services.`);
@@ -723,6 +833,40 @@ export default function ArchivePage() {
         }
         setPendingAction(null);
         setServicesLoading(true);
+        setRefreshTick((t) => t + 1);
+      } else if (entity === 'users') {
+        if (kind === 'restore') {
+          await archiveApi.restoreUser(id);
+          toast.success(`Restored user "${name}" to active users.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveUserToArchive(id);
+          toast.success(`Moved user "${name}" to Archive.`);
+        } else if (kind === 'trash') {
+          await archiveApi.moveUserToTrash(id);
+          toast.success(`Moved user "${name}" to Deleted Folder.`);
+        } else {
+          await archiveApi.permanentDeleteUser(id);
+          toast.success(`Permanently deleted user "${name}".`);
+        }
+        setPendingAction(null);
+        setUsersLoading(true);
+        setRefreshTick((t) => t + 1);
+      } else if (entity === 'roles') {
+        if (kind === 'restore') {
+          await archiveApi.restoreRole(id);
+          toast.success(`Restored role "${name}" to active roles.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveRoleToArchive(id);
+          toast.success(`Moved role "${name}" to Archive.`);
+        } else if (kind === 'trash') {
+          await archiveApi.moveRoleToTrash(id);
+          toast.success(`Moved role "${name}" to Deleted Folder.`);
+        } else {
+          await archiveApi.permanentDeleteRole(id);
+          toast.success(`Permanently deleted role "${name}".`);
+        }
+        setPendingAction(null);
+        setRolesLoading(true);
         setRefreshTick((t) => t + 1);
       }
     } catch (err) {
@@ -938,6 +1082,16 @@ export default function ArchivePage() {
           {category === 'services' && !servicesLoading && (
             <p className="text-xs font-medium text-muted-foreground tabular-nums">
               {servicesTotal} {servicesTotal === 1 ? 'record' : 'records'}
+            </p>
+          )}
+          {category === 'users' && !usersLoading && (
+            <p className="text-xs font-medium text-muted-foreground tabular-nums">
+              {usersTotal} {usersTotal === 1 ? 'record' : 'records'}
+            </p>
+          )}
+          {category === 'roles' && !rolesLoading && (
+            <p className="text-xs font-medium text-muted-foreground tabular-nums">
+              {rolesTotal} {rolesTotal === 1 ? 'record' : 'records'}
             </p>
           )}
         </div>
@@ -2026,22 +2180,353 @@ export default function ArchivePage() {
               </>
             )}
           </div>
+        ) : category === 'users' ? (
+          <div role="tabpanel">
+            {usersLoading ? (
+              <TableSkeleton rows={6} columns={USER_ARCHIVE_COLUMNS} />
+            ) : userItems.length === 0 ? (
+              <div className="flex min-h-[18rem] flex-col items-center justify-center px-4 py-14 text-center">
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <EmptyIcon aria-hidden="true" className="h-5 w-5" />
+                </div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  {debouncedSearch
+                    ? 'No matching users found'
+                    : isTrash
+                      ? 'No deleted users'
+                      : 'No archived users'}
+                </h2>
+                <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                  {debouncedSearch
+                    ? 'Try a different search term.'
+                    : isTrash
+                      ? 'Users moved to the Deleted Folder will appear here until restored or permanently deleted.'
+                      : 'Archived users from User Management will appear here.'}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <th className="py-3 pl-5 pr-3">User ID</th>
+                        <th className="py-3 px-3">Username</th>
+                        <th className="py-3 px-3">Full Name</th>
+                        <th className="py-3 px-3">Email</th>
+                        <th className="py-3 px-3">Role</th>
+                        <th className="py-3 px-3">Status</th>
+                        {isTrash && (
+                          <>
+                            <th className="py-3 px-3">Deleted Date</th>
+                            <th className="py-3 px-3">Auto-Delete</th>
+                          </>
+                        )}
+                        <th className="py-3 pl-3 pr-5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70 text-sm">
+                      {userItems.map((item) => (
+                        <tr
+                          key={item.userId}
+                          className="hover:bg-muted/30 transition-colors"
+                        >
+                          <td className="py-3.5 pl-5 pr-3 whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+                            {item.userCode}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap font-normal text-foreground">
+                            {item.username}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap font-normal text-foreground">
+                            {item.fullName}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap font-normal text-muted-foreground">
+                            {item.email || '—'}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap font-normal text-foreground">
+                            {item.roleName}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap">
+                            {isTrash ? (
+                              <span className="inline-flex items-center rounded-full border border-red-200/80 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400">
+                                Deleted
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
+                                Archived
+                              </span>
+                            )}
+                          </td>
+                          {isTrash && (
+                            <>
+                              <td className="py-3.5 px-3 whitespace-nowrap font-normal text-muted-foreground">
+                                {formatDate(item.deletedAt)}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                {renderDeleteScheduleCell(
+                                  item.daysRemaining,
+                                  item.scheduledDeleteDate
+                                )}
+                              </td>
+                            </>
+                          )}
+                          <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingAction({
+                                    entity: 'users',
+                                    kind: 'restore',
+                                    id: item.userId,
+                                    name: item.fullName,
+                                    code: item.username,
+                                  })
+                                }
+                                title="Restore user"
+                                aria-label={`Restore ${item.username}`}
+                                className="rounded-lg p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="h-4 w-4" />
+                              </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'users',
+                                      kind: 'archive',
+                                      id: item.userId,
+                                      name: item.fullName,
+                                      code: item.username,
+                                    })
+                                  }
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.username} to Archive`}
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingAction({
+                                    entity: 'users',
+                                    kind: isTrash ? 'delete' : 'trash',
+                                    id: item.userId,
+                                    name: item.fullName,
+                                    code: item.username,
+                                  })
+                                }
+                                title={
+                                  isTrash
+                                    ? 'Delete permanently'
+                                    : 'Move to Deleted Folder'
+                                }
+                                aria-label={
+                                  isTrash
+                                    ? `Permanently delete ${item.username}`
+                                    : `Move ${item.username} to Deleted Folder`
+                                }
+                                className="rounded-lg p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <TablePagination
+                  itemCount={usersTotal}
+                  currentPage={currentPage}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={(nextPage) => {
+                    setUsersLoading(true);
+                    setCurrentPage(nextPage);
+                  }}
+                  onItemsPerPageChange={(nextSize) => {
+                    setUsersLoading(true);
+                    setItemsPerPage(nextSize);
+                    setCurrentPage(1);
+                  }}
+                />
+              </>
+            )}
+          </div>
         ) : (
-          <div
-            role="tabpanel"
-            className="flex min-h-[18rem] flex-col items-center justify-center px-4 py-14 text-center"
-          >
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-              <EmptyIcon aria-hidden="true" className="h-5 w-5" />
-            </div>
-            <h2 className="text-sm font-semibold text-foreground">
-              {searchTerm ? 'No matching records found' : 'No records yet'}
-            </h2>
-            <p className="mt-1 max-w-md text-xs text-muted-foreground">
-              {searchTerm
-                ? 'Try a different search or change the active category.'
-                : `${selectedCategory.label} records moved here will appear once archive data is connected.`}
-            </p>
+          <div role="tabpanel">
+            {rolesLoading ? (
+              <TableSkeleton rows={6} columns={ROLE_ARCHIVE_COLUMNS} />
+            ) : roleItems.length === 0 ? (
+              <div className="flex min-h-[18rem] flex-col items-center justify-center px-4 py-14 text-center">
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <EmptyIcon aria-hidden="true" className="h-5 w-5" />
+                </div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  {debouncedSearch
+                    ? 'No matching roles found'
+                    : isTrash
+                      ? 'No deleted roles'
+                      : 'No archived roles'}
+                </h2>
+                <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                  {debouncedSearch
+                    ? 'Try a different search term.'
+                    : isTrash
+                      ? 'Roles moved to the Deleted Folder will appear here until restored or permanently deleted.'
+                      : 'Archived roles from User Management will appear here.'}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <th className="py-3 pl-5 pr-3">Role Name</th>
+                        <th className="py-3 px-3">Description</th>
+                        <th className="py-3 px-3 text-right">Permissions</th>
+                        <th className="py-3 px-3">Status</th>
+                        {isTrash && (
+                          <>
+                            <th className="py-3 px-3">Deleted Date</th>
+                            <th className="py-3 px-3">Auto-Delete</th>
+                          </>
+                        )}
+                        <th className="py-3 pl-3 pr-5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70 text-sm">
+                      {roleItems.map((item) => (
+                        <tr
+                          key={item.roleId}
+                          className="hover:bg-muted/30 transition-colors"
+                        >
+                          <td className="py-3.5 pl-5 pr-3 whitespace-nowrap font-normal text-foreground">
+                            {item.roleName}
+                          </td>
+                          <td className="py-3.5 px-3 max-w-xs truncate font-normal text-muted-foreground">
+                            {item.description || '—'}
+                          </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap font-normal text-foreground tabular-nums">
+                            {item.permissionCount}{' '}
+                            {item.permissionCount === 1
+                              ? 'permission'
+                              : 'permissions'}
+                          </td>
+                          <td className="py-3.5 px-3 whitespace-nowrap">
+                            {isTrash ? (
+                              <span className="inline-flex items-center rounded-full border border-red-200/80 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400">
+                                Deleted
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
+                                Archived
+                              </span>
+                            )}
+                          </td>
+                          {isTrash && (
+                            <>
+                              <td className="py-3.5 px-3 whitespace-nowrap font-normal text-muted-foreground">
+                                {formatDate(item.deletedAt)}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                {renderDeleteScheduleCell(
+                                  item.daysRemaining,
+                                  item.scheduledDeleteDate
+                                )}
+                              </td>
+                            </>
+                          )}
+                          <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingAction({
+                                    entity: 'roles',
+                                    kind: 'restore',
+                                    id: item.roleId,
+                                    name: item.roleName,
+                                  })
+                                }
+                                title="Restore role"
+                                aria-label={`Restore ${item.roleName}`}
+                                className="rounded-lg p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="h-4 w-4" />
+                              </button>
+                              {isTrash && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: 'roles',
+                                      kind: 'archive',
+                                      id: item.roleId,
+                                      name: item.roleName,
+                                    })
+                                  }
+                                  title="Move to Archive"
+                                  aria-label={`Move ${item.roleName} to Archive`}
+                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingAction({
+                                    entity: 'roles',
+                                    kind: isTrash ? 'delete' : 'trash',
+                                    id: item.roleId,
+                                    name: item.roleName,
+                                  })
+                                }
+                                title={
+                                  isTrash
+                                    ? 'Delete permanently'
+                                    : 'Move to Deleted Folder'
+                                }
+                                aria-label={
+                                  isTrash
+                                    ? `Permanently delete ${item.roleName}`
+                                    : `Move ${item.roleName} to Deleted Folder`
+                                }
+                                className="rounded-lg p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <TablePagination
+                  itemCount={rolesTotal}
+                  currentPage={currentPage}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={(nextPage) => {
+                    setRolesLoading(true);
+                    setCurrentPage(nextPage);
+                  }}
+                  onItemsPerPageChange={(nextSize) => {
+                    setRolesLoading(true);
+                    setItemsPerPage(nextSize);
+                    setCurrentPage(1);
+                  }}
+                />
+              </>
+            )}
           </div>
         )}
       </section>
@@ -2066,7 +2551,11 @@ export default function ArchivePage() {
                       ? 'Restore Customer Return'
                       : pendingAction.entity === 'services'
                         ? 'Restore Mechanic'
-                        : 'Restore Inventory Item'
+                        : pendingAction.entity === 'users'
+                          ? 'Restore User'
+                          : pendingAction.entity === 'roles'
+                            ? 'Restore Role'
+                            : 'Restore Inventory Item'
             : pendingAction?.kind === 'archive'
               ? 'Move to Archive'
               : pendingAction?.kind === 'trash'
@@ -2083,7 +2572,11 @@ export default function ArchivePage() {
                           ? 'Permanently Delete Customer Return'
                           : pendingAction?.entity === 'services'
                             ? 'Permanently Delete Mechanic'
-                            : 'Permanently Delete Item'
+                            : pendingAction?.entity === 'users'
+                              ? 'Permanently Delete User'
+                              : pendingAction?.entity === 'roles'
+                                ? 'Permanently Delete Role'
+                                : 'Permanently Delete Item'
         }
         maxWidth="md"
       >
@@ -2109,7 +2602,11 @@ export default function ArchivePage() {
                             ? 'active customer returns'
                             : pendingAction.entity === 'services'
                               ? 'active mechanics'
-                              : 'active inventory'}
+                              : pendingAction.entity === 'users'
+                                ? 'active users'
+                                : pendingAction.entity === 'roles'
+                                  ? 'active roles'
+                                  : 'active inventory'}
                   ?
                 </>
               ) : pendingAction.kind === 'archive' ? (

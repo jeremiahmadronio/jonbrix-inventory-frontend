@@ -104,6 +104,32 @@ export interface ArchivedMechanicItem {
   scheduledDeleteDate: string | null;
 }
 
+export interface ArchivedUserItem {
+  userId: number;
+  userCode: string;
+  username: string;
+  fullName: string;
+  email: string | null;
+  roleName: string;
+  status: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
+export interface ArchivedRoleItem {
+  roleId: number;
+  roleName: string;
+  description: string | null;
+  permissionCount: number;
+  status: string;
+  createdAt: string;
+  deletedAt: string | null;
+  daysRemaining: number | null;
+  scheduledDeleteDate: string | null;
+}
+
 export interface PagedArchiveResponse<T> {
   items: T[];
   page: number;
@@ -303,4 +329,38 @@ export const archiveApi = {
     apiClient.delete<void>(
       `${ARCHIVE_ENDPOINT}/services/${mechanicId}/permanent`
     ),
+
+  listUsers: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedUserItem>>(
+      `${ARCHIVE_ENDPOINT}/users${buildQuery(params)}`
+    ),
+
+  restoreUser: (userId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/users/${userId}/restore`),
+
+  moveUserToTrash: (userId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/users/${userId}/move-to-trash`),
+
+  moveUserToArchive: (userId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/users/${userId}/move-to-archive`),
+
+  permanentDeleteUser: (userId: number) =>
+    apiClient.delete<void>(`${ARCHIVE_ENDPOINT}/users/${userId}/permanent`),
+
+  listRoles: (params: ArchiveListParams) =>
+    apiClient.get<PagedArchiveResponse<ArchivedRoleItem>>(
+      `${ARCHIVE_ENDPOINT}/roles${buildQuery(params)}`
+    ),
+
+  restoreRole: (roleId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/roles/${roleId}/restore`),
+
+  moveRoleToTrash: (roleId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/roles/${roleId}/move-to-trash`),
+
+  moveRoleToArchive: (roleId: number) =>
+    apiClient.put<void>(`${ARCHIVE_ENDPOINT}/roles/${roleId}/move-to-archive`),
+
+  permanentDeleteRole: (roleId: number) =>
+    apiClient.delete<void>(`${ARCHIVE_ENDPOINT}/roles/${roleId}/permanent`),
 };
