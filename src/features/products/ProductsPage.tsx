@@ -28,6 +28,7 @@ import {
   type ProductItem,
 } from '../../config/api/product.api';
 import { supplierApi } from '../../config/api/supplier.api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { cn } from '../../utils/cn';
 import { downloadProductExcelTemplate } from '../../utils/productTemplate';
 import { CategoryFormModal } from './components/CategoryFormModal';
@@ -56,6 +57,13 @@ function formatPeso(amount: number): string {
 }
 
 export function ProductsPage() {
+  const { can } = usePermissions();
+  const canCreateProduct = can('products', 'create-product');
+  const canEditProduct = can('products', 'edit-product');
+  const canImportProducts = can('products', 'import-products');
+  const canArchiveProduct = can('products', 'archive-product');
+  const canTrashProduct = can('products', 'trash-product');
+
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'all'>(
@@ -257,50 +265,62 @@ export function ProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleDownloadTemplate()}
-            disabled={downloadingTemplate}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-300/80 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {downloadingTemplate ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="h-4 w-4" />
-            )}
-            <span>Template</span>
-          </button>
+          {canImportProducts && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleDownloadTemplate()}
+                disabled={downloadingTemplate}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-300/80 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {downloadingTemplate ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileSpreadsheet className="h-4 w-4" />
+                )}
+                <span>Template</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setImportModalOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-xs"
-          >
-            <Upload className="h-4 w-4" />
-            <span>Import</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer shadow-xs"
+              >
+                <Upload className="h-4 w-4" />
+                <span>Import</span>
+              </button>
+            </>
+          )}
 
-          <button
-            type="button"
-            onClick={() =>
-              setCategoryModal({ open: true, mode: 'create', category: null })
-            }
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Category</span>
-          </button>
+          {canCreateProduct && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setCategoryModal({
+                    open: true,
+                    mode: 'create',
+                    category: null,
+                  })
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Category</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setProductModal({ open: true, mode: 'create', product: null })
-            }
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Product</span>
-          </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setProductModal({ open: true, mode: 'create', product: null })
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Product</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -604,51 +624,57 @@ export function ProductsPage() {
                             >
                               <Eye className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setProductModal({
-                                  open: true,
-                                  mode: 'edit',
-                                  product,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-                              title={`Edit ${product.productName}`}
-                              aria-label={`Edit ${product.productName}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setProductActionModal({
-                                  open: true,
-                                  mode: 'archive',
-                                  product,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
-                              title={`Archive ${product.productName}`}
-                              aria-label={`Archive ${product.productName}`}
-                            >
-                              <Archive className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setProductActionModal({
-                                  open: true,
-                                  mode: 'trash',
-                                  product,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
-                              title={`Move ${product.productName} to trash`}
-                              aria-label={`Move ${product.productName} to trash`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            {canEditProduct && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProductModal({
+                                    open: true,
+                                    mode: 'edit',
+                                    product,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                                title={`Edit ${product.productName}`}
+                                aria-label={`Edit ${product.productName}`}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canArchiveProduct && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProductActionModal({
+                                    open: true,
+                                    mode: 'archive',
+                                    product,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                                title={`Archive ${product.productName}`}
+                                aria-label={`Archive ${product.productName}`}
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canTrashProduct && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProductActionModal({
+                                    open: true,
+                                    mode: 'trash',
+                                    product,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                                title={`Move ${product.productName} to trash`}
+                                aria-label={`Move ${product.productName} to trash`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

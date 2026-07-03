@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ChevronDown,
   Loader2,
+  LogOut,
   Minus,
   PauseCircle,
   Play,
@@ -23,6 +24,12 @@ import {
   type PosMechanicOption,
 } from '../../config/api/pos.api';
 import type { CashierShiftRow } from '../../config/api/sales.api';
+import { useAuth } from '../../hooks/useAuth';
+import { usePermissions } from '../../hooks/usePermissions';
+import {
+  getNonPosFallbackRoute,
+  isPosOnlyUser,
+} from '../../utils/permissions';
 import AssignServiceModal from './components/AssignServiceModal';
 import CloseShiftModal from './components/CloseShiftModal';
 import ConfirmSaleModal from './components/ConfirmSaleModal';
@@ -70,6 +77,25 @@ function loadHeldOrders(): HeldOrder[] {
 
 function PosTerminalPage() {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const { can } = usePermissions();
+  const canProcessSale = can('pos', 'process-sale');
+  const canManageShift = can('pos', 'manage-shift');
+  const posOnly = isPosOnlyUser(user);
+  const backRoute = getNonPosFallbackRoute(user);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleConfirmLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout('Manual logout from POS Terminal');
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+      setLogoutModalOpen(false);
+    }
+  };
 
   // Data state
   const [catalog, setCatalog] = useState<PosCatalogItem[]>([]);
@@ -129,7 +155,7 @@ function PosTerminalPage() {
       if (mechRes.data) setMechanics(mechRes.data);
       const shift = shiftRes.data ?? null;
       setActiveShift(shift);
-      if (!shift) {
+      if (!shift && canManageShift) {
         setStartShiftOpen(true);
       }
     } catch {
@@ -154,7 +180,7 @@ function PosTerminalPage() {
         if (mechRes.data) setMechanics(mechRes.data);
         const shift = shiftRes.data ?? null;
         setActiveShift(shift);
-        if (!shift) {
+        if (!shift && canManageShift) {
           setStartShiftOpen(true);
         }
       } catch {
@@ -170,7 +196,7 @@ function PosTerminalPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [canManageShift]);
 
   // Derived filter options (physical products only)
   const categoryOptions = useMemo(() => {
@@ -733,26 +759,29 @@ function PosTerminalPage() {
           </h2>
 
           <div className="flex items-center gap-1.5">
-            {activeShift ? (
-              <button
-                type="button"
-                onClick={() => setCloseShiftOpen(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
-                title="Active shift open — click to close shift"
-              >
-                <Wallet className="h-3 w-3 shrink-0" />
-                <span>Shift • {formatCurrency(activeShift.totalExpected)}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setStartShiftOpen(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
-              >
-                <Plus className="h-3 w-3" />
-                <span>Start Shift</span>
-              </button>
-            )}
+            {canManageShift &&
+              (activeShift ? (
+                <button
+                  type="button"
+                  onClick={() => setCloseShiftOpen(true)}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+                  title="Active shift open — click to close shift"
+                >
+                  <Wallet className="h-3 w-3 shrink-0" />
+                  <span>
+                    Shift • {formatCurrency(activeShift.totalExpected)}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStartShiftOpen(true)}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>Start Shift</span>
+                </button>
+              ))}
 
             <button
               type="button"
@@ -763,14 +792,26 @@ function PosTerminalPage() {
               <span>Held ({heldOrders.length})</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => navigate('/sales')}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              <span>Back</span>
-            </button>
+            {posOnly ? (
+              <button
+                type="button"
+                onClick={() => setLogoutModalOpen(true)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-2.5 text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
+                title="Log out"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>Log out</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate(backRoute)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                <span>Back</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1067,27 +1108,29 @@ function PosTerminalPage() {
           </div>
 
           {/* Hold + Complete Sale */}
-          <div className="grid grid-cols-3 gap-2 pt-0.5">
-            <button
-              type="button"
-              onClick={handleHoldOrder}
-              disabled={cart.length === 0 || submittingSale}
-              className="h-9 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors cursor-pointer disabled:opacity-40"
-            >
-              Hold
-            </button>
-            <button
-              type="button"
-              onClick={handleRequestCompleteSale}
-              disabled={cart.length === 0 || submittingSale || !activeShift}
-              className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-xs font-semibold uppercase tracking-wider text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
-            >
-              {submittingSale && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              )}
-              <span>Complete Sale</span>
-            </button>
-          </div>
+          {canProcessSale && (
+            <div className="grid grid-cols-3 gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={handleHoldOrder}
+                disabled={cart.length === 0 || submittingSale}
+                className="h-9 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors cursor-pointer disabled:opacity-40"
+              >
+                Hold
+              </button>
+              <button
+                type="button"
+                onClick={handleRequestCompleteSale}
+                disabled={cart.length === 0 || submittingSale || !activeShift}
+                className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-xs font-semibold uppercase tracking-wider text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
+              >
+                {submittingSale && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                <span>Complete Sale</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1096,7 +1139,14 @@ function PosTerminalPage() {
         <StartShiftModal
           isOpen={startShiftOpen}
           onClose={() => setStartShiftOpen(false)}
-          onBack={() => navigate('/sales')}
+          onBack={() => {
+            if (posOnly) {
+              setStartShiftOpen(false);
+              setLogoutModalOpen(true);
+            } else {
+              navigate(backRoute);
+            }
+          }}
           onStarted={(shift) => setActiveShift(shift)}
         />
       )}
@@ -1109,9 +1159,47 @@ function PosTerminalPage() {
         onClose={() => setCloseShiftOpen(false)}
         onClosed={() => {
           setActiveShift(null);
-          navigate('/sales');
+          if (!posOnly) {
+            navigate(backRoute);
+          }
         }}
       />
+
+      {/* POS-only Logout Confirmation Modal */}
+      <BaseModal
+        isOpen={logoutModalOpen}
+        onClose={() => {
+          if (!loggingOut) setLogoutModalOpen(false);
+        }}
+        title="Log out"
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {activeShift
+              ? 'You still have an active shift open. Are you sure you want to log out of the POS Terminal?'
+              : 'Are you sure you want to log out of your account?'}
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setLogoutModalOpen(false)}
+              disabled={loggingOut}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConfirmLogout()}
+              disabled={loggingOut}
+              className="h-9 cursor-pointer rounded-lg bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+            >
+              {loggingOut ? 'Logging out...' : 'Log out'}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
 
       {/* Review & Confirm Sale Modal */}
       <ConfirmSaleModal

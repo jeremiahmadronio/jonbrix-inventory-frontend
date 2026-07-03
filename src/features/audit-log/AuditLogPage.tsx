@@ -24,6 +24,7 @@ import {
   type AuditLogItem,
   type AuditLogSummary,
 } from '../../config/api/auditLog.api';
+import { usePermissions } from '../../hooks/usePermissions';
 
 const EMPTY_SUMMARY: AuditLogSummary = {
   totalEvents: 0,
@@ -72,6 +73,10 @@ function formatEntityLabel(entity: string): string {
 }
 
 export default function AuditLogPage() {
+  const { can } = usePermissions();
+  const canFilterAuditLog = can('audit-log', 'filter-audit-log');
+  const canViewCriticalActions = can('audit-log', 'view-critical-actions');
+
   const [summary, setSummary] = useState<AuditLogSummary>(EMPTY_SUMMARY);
   const [summaryLoaded, setSummaryLoaded] = useState(false);
 
@@ -292,7 +297,11 @@ export default function AuditLogPage() {
       {!summaryLoaded ? (
         <KpiRowSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div
+          className={`grid grid-cols-2 gap-3.5 ${
+            canViewCriticalActions ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          }`}
+        >
           <KpiCard
             label="Total Events"
             value={summary.totalEvents}
@@ -313,19 +322,22 @@ export default function AuditLogPage() {
             subtitle="Users with logged actions"
             icon={<Users className="h-4 w-4" />}
           />
-          <KpiCard
-            label="Critical Actions"
-            value={summary.criticalEvents}
-            subtitle="Deletes, voids, and adjustments"
-            icon={<ShieldAlert className="h-4 w-4" />}
-            tone={summary.criticalEvents > 0 ? 'warning' : 'default'}
-          />
+          {canViewCriticalActions && (
+            <KpiCard
+              label="Critical Actions"
+              value={summary.criticalEvents}
+              subtitle="Deletes, voids, and adjustments"
+              icon={<ShieldAlert className="h-4 w-4" />}
+              tone={summary.criticalEvents > 0 ? 'warning' : 'default'}
+            />
+          )}
         </div>
       )}
 
       {/* Audit Log Table Card */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         {/* Filter Toolbar */}
+        {canFilterAuditLog && (
         <div className="p-4 border-b border-border flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center flex-1">
             {/* Search */}
@@ -432,6 +444,7 @@ export default function AuditLogPage() {
             )}
           </div>
         </div>
+        )}
 
         {/* Table */}
         {loading ? (

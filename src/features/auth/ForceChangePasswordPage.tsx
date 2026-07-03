@@ -1,69 +1,67 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Check,
-  Eye,
-  EyeOff,
-  KeyRound,
-  LogOut,
-  ShieldCheck,
-} from 'lucide-react';
+import { Check, Eye, EyeOff, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import logoLogin from '../../assets/logo_login.png';
 import { authApi } from '../../config/api/auth.api';
 import { useAuth } from '../../hooks/useAuth';
+import { getDefaultLandingRoute } from '../../utils/permissions';
 
 export default function ForceChangePasswordPage() {
   const navigate = useNavigate();
   const { user, refreshUser, logout } = useAuth();
 
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const hasMinLength = newPassword.length >= 8;
+  const hasUppercase = /[A-Z]/.test(newPassword);
+  const hasLowercase = /[a-z]/.test(newPassword);
+  const hasNumber = /\d/.test(newPassword);
+  const hasSpecial = /[^A-Za-z0-9]/.test(newPassword);
   const passwordsMatch =
     confirmPassword.length > 0 && newPassword === confirmPassword;
-  const isDifferentFromCurrent =
-    newPassword.length > 0 && newPassword !== currentPassword;
+
+  const isStrongPassword =
+    hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecial;
+
+  const requirements = [
+    { label: 'At least 8 characters', met: hasMinLength },
+    { label: 'Uppercase letter (A-Z)', met: hasUppercase },
+    { label: 'Lowercase letter (a-z)', met: hasLowercase },
+    { label: 'Number (0-9)', met: hasNumber },
+    { label: 'Special character (!@#$...)', met: hasSpecial },
+    { label: 'Passwords match', met: passwordsMatch },
+  ];
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
 
-    if (!currentPassword) {
-      setError('Enter the temporary password sent to your email.');
-      return;
-    }
-    if (!hasMinLength) {
-      setError('New password must be at least 8 characters.');
+    if (!isStrongPassword) {
+      setError(
+        'Password must be at least 8 characters with uppercase, lowercase, number, and special character.'
+      );
       return;
     }
     if (!passwordsMatch) {
       setError('New password and confirmation do not match.');
       return;
     }
-    if (!isDifferentFromCurrent) {
-      setError('New password must be different from your temporary password.');
-      return;
-    }
 
     setSubmitting(true);
     try {
       await authApi.changePassword({
-        currentPassword,
         newPassword,
         confirmPassword,
       });
       await refreshUser();
       toast.success('Password updated successfully. Welcome to Jonbrix!');
-      const isCashier = user?.role?.trim().toLowerCase() === 'cashier';
-      navigate(isCashier ? '/sales' : '/dashboard', { replace: true });
+      navigate(getDefaultLandingRoute(user), { replace: true });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to update password.'
@@ -80,74 +78,35 @@ export default function ForceChangePasswordPage() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-10 dark:bg-zinc-950">
-      <section className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
-        <div className="border-b border-border bg-zinc-950 px-6 py-5 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1.5">
-              <img
-                src={logoLogin}
-                alt="JONBRIX"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight">
-                Set Your New Password
-              </h1>
-              <p className="text-xs text-zinc-400">
-                First-time sign-in required for{' '}
-                <span className="font-medium text-zinc-200">
-                  {user?.fullName || user?.username}
-                </span>
-              </p>
-            </div>
+      <section className="w-full max-w-[420px] rounded-2xl border border-border bg-card p-6 sm:p-7 shadow-sm">
+        <div className="flex items-center gap-3 pb-5 border-b border-border">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-white p-1.5">
+            <img
+              src={logoLogin}
+              alt="JONBRIX"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">
+              Set your new password
+            </h1>
+            <p className="truncate text-xs text-muted-foreground">
+              Signed in as{' '}
+              <span className="font-medium text-foreground">
+                {user?.fullName || user?.username}
+              </span>
+            </p>
           </div>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-6">
-          <div className="flex items-start gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <p className="leading-relaxed">
-              For your account security, please replace the temporary password
-              sent to your email before continuing.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="current-password"
-              className="text-sm font-medium text-foreground"
-            >
-              Temporary Password <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <input
-                id="current-password"
-                type={showCurrent ? 'text' : 'password'}
-                value={currentPassword}
-                onChange={(e) => {
-                  setCurrentPassword(e.target.value);
-                  setError(null);
-                }}
-                autoFocus
-                disabled={submitting}
-                placeholder="Enter temporary password"
-                className="h-10 w-full rounded-lg border border-input bg-background pl-3 pr-10 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrent((prev) => !prev)}
-                aria-label={showCurrent ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              >
-                {showCurrent ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="mt-5 space-y-4"
+        >
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Create a strong personal password to finish setting up your account.
+          </p>
 
           <div className="space-y-1.5">
             <label
@@ -166,9 +125,10 @@ export default function ForceChangePasswordPage() {
                   setError(null);
                 }}
                 maxLength={100}
+                autoFocus
                 disabled={submitting}
-                placeholder="Minimum 8 characters"
-                className="h-10 w-full rounded-lg border border-input bg-background pl-3 pr-10 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+                placeholder="Enter new password"
+                className="h-10 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-10 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-500"
               />
               <button
                 type="button"
@@ -204,7 +164,7 @@ export default function ForceChangePasswordPage() {
                 maxLength={100}
                 disabled={submitting}
                 placeholder="Re-enter new password"
-                className="h-10 w-full rounded-lg border border-input bg-background pl-3 pr-10 text-sm text-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-600"
+                className="h-10 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-10 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-zinc-400 dark:focus:border-zinc-500"
               />
               <button
                 type="button"
@@ -221,30 +181,31 @@ export default function ForceChangePasswordPage() {
             </div>
           </div>
 
-          <ul className="space-y-1 rounded-lg bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2">
-              <Check
-                className={`h-3.5 w-3.5 ${
-                  hasMinLength ? 'text-emerald-600' : 'text-muted-foreground/40'
-                }`}
-              />
-              <span className={hasMinLength ? 'text-foreground' : ''}>
-                At least 8 characters
-              </span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Check
-                className={`h-3.5 w-3.5 ${
-                  passwordsMatch
-                    ? 'text-emerald-600'
-                    : 'text-muted-foreground/40'
-                }`}
-              />
-              <span className={passwordsMatch ? 'text-foreground' : ''}>
-                Passwords match
-              </span>
-            </li>
-          </ul>
+          <div className="rounded-lg border border-border/70 bg-muted/30 p-3.5">
+            <p className="mb-2 text-xs font-medium text-foreground">
+              Password requirements
+            </p>
+            <ul className="grid grid-cols-1 gap-y-1.5 gap-x-3 sm:grid-cols-2 text-xs">
+              {requirements.map((req) => (
+                <li key={req.label} className="flex items-center gap-1.5">
+                  <Check
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      req.met
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-muted-foreground/35'
+                    }`}
+                  />
+                  <span
+                    className={
+                      req.met ? 'text-foreground' : 'text-muted-foreground'
+                    }
+                  >
+                    {req.label}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
 
           {error && (
             <p role="alert" className="text-xs font-medium text-red-600">
@@ -257,18 +218,17 @@ export default function ForceChangePasswordPage() {
               type="button"
               onClick={() => void handleLogout()}
               disabled={submitting}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Log out
+              <span>Log out</span>
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              disabled={submitting || !isStrongPassword || !passwordsMatch}
+              className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-45 disabled:cursor-not-allowed dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
-              <KeyRound className="h-3.5 w-3.5" />
-              {submitting ? 'Updating...' : 'Update Password'}
+              {submitting ? 'Saving...' : 'Save New Password'}
             </button>
           </div>
         </form>

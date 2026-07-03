@@ -6,6 +6,7 @@ import loginBgMobile from '../../assets/login_bg_mobile.webp';
 import logoLogin from '../../assets/logo_login.png';
 import { ApiClientError } from '../../config/api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { getDefaultLandingRoute } from '../../utils/permissions';
 import {
   ForgotPasswordForm,
   type ForgotPasswordValues,
@@ -28,7 +29,8 @@ export function LoginPage() {
       return <Navigate to="/change-password" replace />;
     }
     const redirectTo =
-      (location.state as { from?: string } | null)?.from || '/dashboard';
+      (location.state as { from?: string } | null)?.from ||
+      getDefaultLandingRoute(user);
     return <Navigate to={redirectTo} replace />;
   }
 
@@ -59,8 +61,7 @@ export function LoginPage() {
       }
 
       toast.success(`Welcome back, ${result.user.fullName || result.user.username}!`);
-      const isCashier = result.user.role?.trim().toLowerCase() === 'cashier';
-      const fallbackPath = isCashier ? '/sales' : '/dashboard';
+      const fallbackPath = getDefaultLandingRoute(result.user);
       const redirectTo =
         (location.state as { from?: string } | null)?.from || fallbackPath;
       navigate(redirectTo, { replace: true });

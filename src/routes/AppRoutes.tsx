@@ -14,8 +14,15 @@ import ReportsPage from '../features/reports/ReportsPage';
 import SalesPage from '../features/sales/SalesPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
 import UserManagementPage from '../features/users/UserManagementPage';
+import { useAuth } from '../hooks/useAuth';
 import MainLayout from '../layouts/MainLayout';
+import { getDefaultLandingRoute } from '../utils/permissions';
 import { ProtectedRoute } from './ProtectedRoute';
+
+function DefaultRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={getDefaultLandingRoute(user)} replace />;
+}
 
 function AppRoutes() {
   return (
@@ -34,7 +41,7 @@ function AppRoutes() {
       <Route
         path="/pos"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredModule="pos">
             <PosTerminalPage />
           </ProtectedRoute>
         }
@@ -47,25 +54,116 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/sales" element={<SalesPage />} />
-        <Route path="/mechanics" element={<MechanicsPage />} />
-        <Route path="/inventory" element={<InventoryPage />} />
-        <Route path="/products" element={<ProductsPage />} />
-        <Route path="/suppliers" element={<SuppliersPage />} />
-        <Route path="/orders" element={<OrdersPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute requiredModule="dashboard">
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/sales"
+          element={
+            <ProtectedRoute requiredModule="sales">
+              <SalesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/mechanics"
+          element={
+            <ProtectedRoute requiredModule="services">
+              <MechanicsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory"
+          element={
+            <ProtectedRoute requiredModule="inventory">
+              <InventoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/products"
+          element={
+            <ProtectedRoute requiredModule="products">
+              <ProductsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/suppliers"
+          element={
+            <ProtectedRoute requiredModule="suppliers">
+              <SuppliersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute requiredModule="orders">
+              <OrdersPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/forecasting"
-          element={<PagePlaceholder title="Forecasting" />}
+          element={
+            <ProtectedRoute
+              requiredModule="forecasting"
+              requiredAction="view-forecasting"
+            >
+              <PagePlaceholder title="Forecasting" />
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/stock-prediction"
-          element={<PagePlaceholder title="Stock Prediction" />}
+          element={
+            <ProtectedRoute
+              requiredModule="forecasting"
+              requiredAction="view-stock-prediction"
+            >
+              <PagePlaceholder title="Stock Prediction" />
+            </ProtectedRoute>
+          }
         />
-        <Route path="/reports" element={<ReportsPage />} />
-        <Route path="/archive" element={<ArchivePage />} />
-        <Route path="/users" element={<UserManagementPage />} />
-        <Route path="/audit-log" element={<AuditLogPage />} />
+        <Route
+          path="/reports"
+          element={
+            <ProtectedRoute requiredModule="reports">
+              <ReportsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/archive"
+          element={
+            <ProtectedRoute requiredModule="archive">
+              <ArchivePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute requiredModule="users">
+              <UserManagementPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/audit-log"
+          element={
+            <ProtectedRoute requiredModule="audit-log">
+              <AuditLogPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/profile" element={<PagePlaceholder title="Profile" />} />
         <Route
           path="/notifications"
@@ -77,7 +175,7 @@ function AppRoutes() {
         />
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<DefaultRedirect />} />
     </Routes>
   );
 }

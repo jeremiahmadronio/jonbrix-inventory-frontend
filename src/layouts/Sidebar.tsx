@@ -16,33 +16,29 @@ import {
 } from '../config/navigation.config';
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '../utils/cn';
+import { hasPermission, isFullAccessUser } from '../utils/permissions';
 
 const MENU_PERMISSION_RULES: Record<
   string,
-  { module: string; action?: string; legacyModule?: string }
+  { module: string; action?: string }
 > = {
-  Dashboard: { module: 'dashboard', legacyModule: 'Dashboard' },
-  'POS Terminal': { module: 'pos', legacyModule: 'Sales' },
-  Sales: { module: 'sales', legacyModule: 'Sales' },
-  Services: { module: 'services', legacyModule: 'Mechanic Services' },
-  Inventory: { module: 'inventory', legacyModule: 'Inventory' },
-  'Products (Master List)': { module: 'products', legacyModule: 'Products' },
-  Suppliers: { module: 'suppliers', legacyModule: 'Suppliers' },
-  'Orders and Return': { module: 'orders', legacyModule: 'Orders' },
-  Forecasting: {
-    module: 'forecasting',
-    action: 'view-forecasting',
-    legacyModule: 'Forecasting',
-  },
+  Dashboard: { module: 'dashboard' },
+  'POS Terminal': { module: 'pos' },
+  Sales: { module: 'sales' },
+  Services: { module: 'services' },
+  Inventory: { module: 'inventory' },
+  'Products (Master List)': { module: 'products' },
+  Suppliers: { module: 'suppliers' },
+  'Orders and Return': { module: 'orders' },
+  Forecasting: { module: 'forecasting', action: 'view-forecasting' },
   'Stock Prediction': {
     module: 'forecasting',
     action: 'view-stock-prediction',
-    legacyModule: 'Stock Prediction',
   },
-  Reports: { module: 'reports', legacyModule: 'Reports' },
-  Archive: { module: 'archive', legacyModule: 'Archive' },
-  'Users & Roles': { module: 'users', legacyModule: 'User Management' },
-  'Audit Log': { module: 'audit-log', legacyModule: 'Audit Log' },
+  Reports: { module: 'reports' },
+  Archive: { module: 'archive' },
+  'Users & Roles': { module: 'users' },
+  'Audit Log': { module: 'audit-log' },
 };
 
 interface SidebarProps {
@@ -71,38 +67,15 @@ export function Sidebar({
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
 
   const visibleSections = useMemo(() => {
-    if (
-      !user ||
-      user.isRootAdmin ||
-      user.role?.toLowerCase() === 'administrator'
-    ) {
-      return sections;
-    }
-
-    const permissionEntries = Object.keys(user.permissions ?? {});
-    if (permissionEntries.length === 0) {
+    if (!user) return [];
+    if (isFullAccessUser(user)) {
       return sections;
     }
 
     const canView = (menuName: string) => {
       const rule = MENU_PERMISSION_RULES[menuName];
       if (!rule) return true;
-
-      const actions = user.permissions?.[rule.module];
-      if (actions && actions.length > 0) {
-        if (rule.action) {
-          return actions.some(
-            (a) => a.toLowerCase() === rule.action?.toLowerCase()
-          );
-        }
-        return true;
-      }
-
-      if (rule.legacyModule) {
-        const legacyActions = user.permissions?.[rule.legacyModule];
-        return legacyActions?.some((a) => a.toLowerCase() === 'view') ?? false;
-      }
-      return false;
+      return hasPermission(user, rule.module, rule.action);
     };
 
     return sections

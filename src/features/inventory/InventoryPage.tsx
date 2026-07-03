@@ -32,6 +32,7 @@ import {
 } from '../../config/api/inventory.api';
 import { cn } from '../../utils/cn';
 import { BulkAdjustInventoryModal } from './components/BulkAdjustInventoryModal';
+import { usePermissions } from '../../hooks/usePermissions';
 import { InventoryActionModal } from './components/InventoryActionModal';
 import { InventoryAdjustModal } from './components/InventoryAdjustModal';
 import { InventoryDetailsModal } from './components/InventoryDetailsModal';
@@ -64,6 +65,11 @@ function getStockBadgeClass(status: string): string {
 }
 
 export function InventoryPage() {
+  const { can } = usePermissions();
+  const canAdjustStock = can('inventory', 'adjust-stock');
+  const canArchiveInventory = can('inventory', 'archive-inventory');
+  const canTrashInventory = can('inventory', 'trash-inventory');
+
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [summary, setSummary] = useState<InventoryPageSummary>(EMPTY_SUMMARY);
@@ -213,14 +219,16 @@ export function InventoryPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setBulkModalOpen(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Bulk Adjust / Restock</span>
-        </button>
+        {canAdjustStock && (
+          <button
+            type="button"
+            onClick={() => setBulkModalOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Bulk Adjust / Restock</span>
+          </button>
+        )}
       </div>
 
       {/* Stock Alert Banners */}
@@ -481,45 +489,51 @@ export function InventoryPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setAdjustingItem(item)}
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-                            title={`Adjust stock for ${item.productName}`}
-                            aria-label={`Adjust stock for ${item.productName}`}
-                          >
-                            <SlidersHorizontal className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActionModal({
-                                open: true,
-                                mode: 'archive',
-                                item,
-                              })
-                            }
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
-                            title={`Archive ${item.productName}`}
-                            aria-label={`Archive ${item.productName}`}
-                          >
-                            <Archive className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActionModal({
-                                open: true,
-                                mode: 'trash',
-                                item,
-                              })
-                            }
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
-                            title={`Move ${item.productName} to trash`}
-                            aria-label={`Move ${item.productName} to trash`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {canAdjustStock && (
+                            <button
+                              type="button"
+                              onClick={() => setAdjustingItem(item)}
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                              title={`Adjust stock for ${item.productName}`}
+                              aria-label={`Adjust stock for ${item.productName}`}
+                            >
+                              <SlidersHorizontal className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canArchiveInventory && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'archive',
+                                  item,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                              title={`Archive ${item.productName}`}
+                              aria-label={`Archive ${item.productName}`}
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canTrashInventory && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'trash',
+                                  item,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                              title={`Move ${item.productName} to trash`}
+                              aria-label={`Move ${item.productName} to trash`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

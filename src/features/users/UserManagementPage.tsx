@@ -36,6 +36,7 @@ import {
   type UserSummary,
 } from '../../config/api/users.api';
 import { useAuth } from '../../hooks/useAuth';
+import { usePermissions } from '../../hooks/usePermissions';
 
 type ManagementTab = 'users' | 'roles';
 
@@ -84,6 +85,13 @@ const PAGE_SIZE_OPTIONS = [5, 10, 25];
 
 export default function UserManagementPage() {
   const { user } = useAuth();
+  const { can } = usePermissions();
+  const canCreateUser = can('users', 'create-user');
+  const canEditUser = can('users', 'edit-user');
+  const canArchiveUser = can('users', 'archive-user');
+  const canDeleteUser = can('users', 'delete-user');
+  const canManagePermissions = can('users', 'manage-permissions');
+
   const [activeTab, setActiveTab] = useState<ManagementTab>('users');
 
   // Live Roles & Permissions state
@@ -585,16 +593,19 @@ export default function UserManagementPage() {
             Manage users, roles, and access permissions
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            activeTab === 'users' ? openUserModal() : openRoleModal()
-          }
-          className="inline-flex h-9 cursor-pointer items-center gap-2 self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
-        >
-          <Plus className="h-4 w-4" />
-          {activeTab === 'users' ? 'Add User' : 'Add Role'}
-        </button>
+        {((activeTab === 'users' && canCreateUser) ||
+          (activeTab === 'roles' && canManagePermissions)) && (
+          <button
+            type="button"
+            onClick={() =>
+              activeTab === 'users' ? openUserModal() : openRoleModal()
+            }
+            className="inline-flex h-9 cursor-pointer items-center gap-2 self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          >
+            <Plus className="h-4 w-4" />
+            {activeTab === 'users' ? 'Add User' : 'Add Role'}
+          </button>
+        )}
       </header>
 
       {!summaryLoaded ? (
@@ -651,20 +662,22 @@ export default function UserManagementPage() {
             <UserRound className="h-4 w-4" />
             Users
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'roles'}
-            onClick={() => setActiveTab('roles')}
-            className={`inline-flex h-12 items-center gap-2 border-b-2 px-5 text-xs font-semibold uppercase tracking-wide transition-colors ${
-              activeTab === 'roles'
-                ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
-                : 'border-b-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Shield className="h-4 w-4" />
-            Roles &amp; Permissions
-          </button>
+          {canManagePermissions && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'roles'}
+              onClick={() => setActiveTab('roles')}
+              className={`inline-flex h-12 items-center gap-2 border-b-2 px-5 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                activeTab === 'roles'
+                  ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
+                  : 'border-b-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Shield className="h-4 w-4" />
+              Roles &amp; Permissions
+            </button>
+          )}
         </div>
 
         {activeTab === 'users' ? (
@@ -794,69 +807,87 @@ export default function UserManagementPage() {
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 sm:px-5">
                             <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => openUserModal(item)}
-                                title={`Edit ${item.username}`}
-                                aria-label={`Edit ${item.username}`}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
+                              {canEditUser && (
+                                <button
+                                  type="button"
+                                  onClick={() => openUserModal(item)}
+                                  title={`Edit ${item.username}`}
+                                  aria-label={`Edit ${item.username}`}
+                                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                              )}
                               {item.userId !== user?.userId && (
                                 <>
-                                  <button
-                                    type="button"
-                                    onClick={() => setResetPasswordTarget(item)}
-                                    title={`Reset password for ${item.username}`}
-                                    aria-label={`Reset password for ${item.username}`}
-                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
-                                  >
-                                    <KeyRound className="h-4 w-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setLockToggleTarget(item)}
-                                    title={
-                                      item.isLocked
-                                        ? `Unlock ${item.username}`
-                                        : `Lock ${item.username}`
-                                    }
-                                    aria-label={
-                                      item.isLocked
-                                        ? `Unlock ${item.username}`
-                                        : `Lock ${item.username}`
-                                    }
-                                    className={`rounded-md p-1.5 text-muted-foreground transition-colors cursor-pointer ${
-                                      item.isLocked
-                                        ? 'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
-                                        : 'hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400'
-                                    }`}
-                                  >
-                                    {item.isLocked ? (
-                                      <Unlock className="h-4 w-4" />
-                                    ) : (
-                                      <Lock className="h-4 w-4" />
-                                    )}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setArchivingUserTarget(item)}
-                                    title={`Archive ${item.username}`}
-                                    aria-label={`Archive ${item.username}`}
-                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
-                                  >
-                                    <Archive className="h-4 w-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeletingUserTarget(item)}
-                                    title={`Delete ${item.username}`}
-                                    aria-label={`Delete ${item.username}`}
-                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </button>
+                                  {canEditUser && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setResetPasswordTarget(item)
+                                        }
+                                        title={`Reset password for ${item.username}`}
+                                        aria-label={`Reset password for ${item.username}`}
+                                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                                      >
+                                        <KeyRound className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLockToggleTarget(item)
+                                        }
+                                        title={
+                                          item.isLocked
+                                            ? `Unlock ${item.username}`
+                                            : `Lock ${item.username}`
+                                        }
+                                        aria-label={
+                                          item.isLocked
+                                            ? `Unlock ${item.username}`
+                                            : `Lock ${item.username}`
+                                        }
+                                        className={`rounded-md p-1.5 text-muted-foreground transition-colors cursor-pointer ${
+                                          item.isLocked
+                                            ? 'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
+                                            : 'hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400'
+                                        }`}
+                                      >
+                                        {item.isLocked ? (
+                                          <Unlock className="h-4 w-4" />
+                                        ) : (
+                                          <Lock className="h-4 w-4" />
+                                        )}
+                                      </button>
+                                    </>
+                                  )}
+                                  {canArchiveUser && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setArchivingUserTarget(item)
+                                      }
+                                      title={`Archive ${item.username}`}
+                                      aria-label={`Archive ${item.username}`}
+                                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
+                                    >
+                                      <Archive className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                  {canDeleteUser && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDeletingUserTarget(item)
+                                      }
+                                      title={`Delete ${item.username}`}
+                                      aria-label={`Delete ${item.username}`}
+                                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  )}
                                 </>
                               )}
                             </div>

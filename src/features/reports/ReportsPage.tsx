@@ -32,6 +32,7 @@ import {
   reportsApi,
   type ReportsOverviewResponse,
 } from '../../config/api/reports.api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useTheme } from '../../hooks/useTheme';
 
 type ReportTabKey =
@@ -263,6 +264,8 @@ interface TableColumnDef {
 }
 
 export default function ReportsPage() {
+  const { can } = usePermissions();
+  const canExportReports = can('reports', 'export-reports');
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -790,32 +793,34 @@ export default function ReportsPage() {
           </div>
 
           {/* Right: Global Export Buttons (PDF, Word, Excel — placeholders) */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 lg:border-t-0 lg:pt-0">
-            <button
-              type="button"
-              onClick={() => handleGlobalExport('PDF')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            >
-              <FileText className="h-4 w-4 text-red-600 dark:text-red-400" />
-              <span>Export PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGlobalExport('Word')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            >
-              <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <span>Export Word</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGlobalExport('Excel')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Export Excel</span>
-            </button>
-          </div>
+          {canExportReports && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 lg:border-t-0 lg:pt-0">
+              <button
+                type="button"
+                onClick={() => handleGlobalExport('PDF')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <FileText className="h-4 w-4 text-red-600 dark:text-red-400" />
+                <span>Export PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGlobalExport('Word')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <span>Export Word</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGlobalExport('Excel')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Export Excel</span>
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

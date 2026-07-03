@@ -2,8 +2,22 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { PageContentSkeleton } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
+import {
+  getDefaultLandingRoute,
+  hasPermission,
+} from '../utils/permissions';
 
-export function ProtectedRoute({ children }: { children: ReactNode }) {
+interface ProtectedRouteProps {
+  children: ReactNode;
+  requiredModule?: string;
+  requiredAction?: string;
+}
+
+export function ProtectedRoute({
+  children,
+  requiredModule,
+  requiredAction,
+}: ProtectedRouteProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
@@ -24,7 +38,17 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/change-password" replace />;
   }
   if (!user?.mustChangePassword && isChangePasswordRoute) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getDefaultLandingRoute(user)} replace />;
+  }
+
+  if (
+    requiredModule &&
+    !hasPermission(user, requiredModule, requiredAction)
+  ) {
+    const fallback = getDefaultLandingRoute(user);
+    if (fallback !== location.pathname) {
+      return <Navigate to={fallback} replace />;
+    }
   }
 
   return <>{children}</>;

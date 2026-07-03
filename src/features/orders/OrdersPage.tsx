@@ -33,6 +33,7 @@ import {
   type SupplierItem,
 } from '../../config/api/supplier.api';
 import { cn } from '../../utils/cn';
+import { usePermissions } from '../../hooks/usePermissions';
 import { CreateCustomerReturnModal } from './components/CreateCustomerReturnModal';
 import { CreateOrderModal } from './components/CreateOrderModal';
 import { CreateSupplierReturnModal } from './components/CreateSupplierReturnModal';
@@ -127,6 +128,12 @@ function getStatusBadgeClass(status: string): string {
 }
 
 export function OrdersPage() {
+  const { can } = usePermissions();
+  const canCreateOrder = can('orders', 'create-order');
+  const canCreateReturn = can('orders', 'create-return');
+  const canArchiveOrder = can('orders', 'archive-order');
+  const canTrashOrder = can('orders', 'trash-order');
+
   const [activeTab, setActiveTab] = useState<OrdersTab>('ORDER_LIST');
   const [summary, setSummary] = useState<OrdersKpiSummary>(EMPTY_SUMMARY);
   const [summaryLoaded, setSummaryLoaded] = useState(false);
@@ -396,29 +403,32 @@ export function OrdersPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (activeTab === 'ORDER_LIST') {
-              setReplacementSource(null);
-              setCreateOrderOpen(true);
-            } else if (activeTab === 'SUPPLIER_RETURNS') {
-              setCreateSupplierReturnOpen(true);
-            } else {
-              setCreateCustomerReturnOpen(true);
-            }
-          }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>
-            {activeTab === 'ORDER_LIST'
-              ? 'New Order'
-              : activeTab === 'SUPPLIER_RETURNS'
-                ? 'New Supplier Return'
-                : 'New Customer Return'}
-          </span>
-        </button>
+        {((activeTab === 'ORDER_LIST' && canCreateOrder) ||
+          (activeTab !== 'ORDER_LIST' && canCreateReturn)) && (
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab === 'ORDER_LIST') {
+                setReplacementSource(null);
+                setCreateOrderOpen(true);
+              } else if (activeTab === 'SUPPLIER_RETURNS') {
+                setCreateSupplierReturnOpen(true);
+              } else {
+                setCreateCustomerReturnOpen(true);
+              }
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>
+              {activeTab === 'ORDER_LIST'
+                ? 'New Order'
+                : activeTab === 'SUPPLIER_RETURNS'
+                  ? 'New Supplier Return'
+                  : 'New Customer Return'}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* KPI Summary Cards */}
@@ -722,42 +732,46 @@ export function OrdersPage() {
                             >
                               <Eye className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActionModal({
-                                  open: true,
-                                  mode: 'archive',
-                                  entityKind: 'order',
-                                  entityId: order.orderId,
-                                  entityCode: order.orderCode,
-                                  entitySubtitle: order.supplierName,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
-                              title={`Archive ${order.orderCode}`}
-                              aria-label={`Archive ${order.orderCode}`}
-                            >
-                              <Archive className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActionModal({
-                                  open: true,
-                                  mode: 'trash',
-                                  entityKind: 'order',
-                                  entityId: order.orderId,
-                                  entityCode: order.orderCode,
-                                  entitySubtitle: order.supplierName,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
-                              title={`Move ${order.orderCode} to trash`}
-                              aria-label={`Move ${order.orderCode} to trash`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            {canArchiveOrder && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionModal({
+                                    open: true,
+                                    mode: 'archive',
+                                    entityKind: 'order',
+                                    entityId: order.orderId,
+                                    entityCode: order.orderCode,
+                                    entitySubtitle: order.supplierName,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                                title={`Archive ${order.orderCode}`}
+                                aria-label={`Archive ${order.orderCode}`}
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canTrashOrder && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionModal({
+                                    open: true,
+                                    mode: 'trash',
+                                    entityKind: 'order',
+                                    entityId: order.orderId,
+                                    entityCode: order.orderCode,
+                                    entitySubtitle: order.supplierName,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                                title={`Move ${order.orderCode} to trash`}
+                                aria-label={`Move ${order.orderCode} to trash`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -826,42 +840,46 @@ export function OrdersPage() {
                             >
                               <Eye className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActionModal({
-                                  open: true,
-                                  mode: 'archive',
-                                  entityKind: 'supplier-return',
-                                  entityId: sr.returnId,
-                                  entityCode: sr.returnCode,
-                                  entitySubtitle: sr.supplierName,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
-                              title={`Archive ${sr.returnCode}`}
-                              aria-label={`Archive ${sr.returnCode}`}
-                            >
-                              <Archive className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActionModal({
-                                  open: true,
-                                  mode: 'trash',
-                                  entityKind: 'supplier-return',
-                                  entityId: sr.returnId,
-                                  entityCode: sr.returnCode,
-                                  entitySubtitle: sr.supplierName,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
-                              title={`Move ${sr.returnCode} to trash`}
-                              aria-label={`Move ${sr.returnCode} to trash`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            {canArchiveOrder && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionModal({
+                                    open: true,
+                                    mode: 'archive',
+                                    entityKind: 'supplier-return',
+                                    entityId: sr.returnId,
+                                    entityCode: sr.returnCode,
+                                    entitySubtitle: sr.supplierName,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                                title={`Archive ${sr.returnCode}`}
+                                aria-label={`Archive ${sr.returnCode}`}
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canTrashOrder && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionModal({
+                                    open: true,
+                                    mode: 'trash',
+                                    entityKind: 'supplier-return',
+                                    entityId: sr.returnId,
+                                    entityCode: sr.returnCode,
+                                    entitySubtitle: sr.supplierName,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                                title={`Move ${sr.returnCode} to trash`}
+                                aria-label={`Move ${sr.returnCode} to trash`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -934,42 +952,46 @@ export function OrdersPage() {
                             >
                               <Eye className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActionModal({
-                                  open: true,
-                                  mode: 'archive',
-                                  entityKind: 'customer-return',
-                                  entityId: cr.returnId,
-                                  entityCode: cr.rmaNumber,
-                                  entitySubtitle: cr.invoiceNumber,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
-                              title={`Archive ${cr.rmaNumber}`}
-                              aria-label={`Archive ${cr.rmaNumber}`}
-                            >
-                              <Archive className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActionModal({
-                                  open: true,
-                                  mode: 'trash',
-                                  entityKind: 'customer-return',
-                                  entityId: cr.returnId,
-                                  entityCode: cr.rmaNumber,
-                                  entitySubtitle: cr.invoiceNumber,
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
-                              title={`Move ${cr.rmaNumber} to trash`}
-                              aria-label={`Move ${cr.rmaNumber} to trash`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            {canArchiveOrder && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionModal({
+                                    open: true,
+                                    mode: 'archive',
+                                    entityKind: 'customer-return',
+                                    entityId: cr.returnId,
+                                    entityCode: cr.rmaNumber,
+                                    entitySubtitle: cr.invoiceNumber,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                                title={`Archive ${cr.rmaNumber}`}
+                                aria-label={`Archive ${cr.rmaNumber}`}
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canTrashOrder && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionModal({
+                                    open: true,
+                                    mode: 'trash',
+                                    entityKind: 'customer-return',
+                                    entityId: cr.returnId,
+                                    entityCode: cr.rmaNumber,
+                                    entitySubtitle: cr.invoiceNumber,
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                                title={`Move ${cr.rmaNumber} to trash`}
+                                aria-label={`Move ${cr.rmaNumber} to trash`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

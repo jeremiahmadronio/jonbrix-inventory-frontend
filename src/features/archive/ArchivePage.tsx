@@ -35,6 +35,7 @@ import {
   type ArchivedUserItem,
   type ArchiveStage,
 } from '../../config/api/archive.api';
+import { usePermissions } from '../../hooks/usePermissions';
 
 type ArchiveView = 'archive' | 'trash';
 type ArchiveCategoryId =
@@ -192,6 +193,11 @@ function formatCurrency(amount: number | null | undefined): string {
 }
 
 export default function ArchivePage() {
+  const { can } = usePermissions();
+  const canRestoreArchive = can('archive', 'restore-archive');
+  const canMoveToTrash = can('archive', 'move-to-trash');
+  const canPermanentDelete = can('archive', 'permanent-delete');
+
   const [view, setView] = useState<ArchiveView>('archive');
   const [category, setCategory] = useState<ArchiveCategoryId>('inventory');
   const [searchTerm, setSearchTerm] = useState('');
@@ -713,6 +719,21 @@ export default function ArchivePage() {
   const handleConfirmAction = async () => {
     if (!pendingAction) return;
     const { entity, kind, id, name } = pendingAction;
+    if (kind === 'restore' && !canRestoreArchive) {
+      toast.error('You do not have permission to restore items.');
+      setPendingAction(null);
+      return;
+    }
+    if ((kind === 'trash' || kind === 'archive') && !canMoveToTrash) {
+      toast.error('You do not have permission to move items between Archive and Deleted Folder.');
+      setPendingAction(null);
+      return;
+    }
+    if (kind === 'delete' && !canPermanentDelete) {
+      toast.error('You do not have permission to permanently delete items.');
+      setPendingAction(null);
+      return;
+    }
     try {
       setActionSubmitting(true);
       if (entity === 'inventory') {
@@ -947,23 +968,25 @@ export default function ArchivePage() {
             <Archive className="h-4 w-4" />
             ARCHIVE
           </button>
-          <button
-            type="button"
-            aria-pressed={isTrash}
-            onClick={() => handleViewChange('trash')}
-            className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-              isTrash
-                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Trash2 className="h-4 w-4" />
-            DELETED FOLDER
-          </button>
+          {(canMoveToTrash || canPermanentDelete) && (
+            <button
+              type="button"
+              aria-pressed={isTrash}
+              onClick={() => handleViewChange('trash')}
+              className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isTrash
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Trash2 className="h-4 w-4" />
+              DELETED FOLDER
+            </button>
+          )}
         </div>
       </header>
 
-      {isTrash && (
+      {isTrash && canPermanentDelete && (
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">

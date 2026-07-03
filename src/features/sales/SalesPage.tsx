@@ -42,6 +42,7 @@ import {
   type SalesPerformanceRange,
   type SalesSummary,
 } from '../../config/api/sales.api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useTheme } from '../../hooks/useTheme';
 import ProcessReturnModal from './components/ProcessReturnModal';
 import SaleDetailsModal from './components/SaleDetailsModal';
@@ -126,10 +127,18 @@ function formatShortDate(value: string | null): string {
 
 function SalesPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canPos = can('pos');
+  const canViewTransactions = can('sales', 'view-transactions');
+  const canVoidRefund = can('sales', 'void-refund');
+  const canViewCashierLogs = can('sales', 'cashier-logs');
+
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] = useState<SalesTab>('transactions');
+  const [activeTab, setActiveTab] = useState<SalesTab>(
+    canViewTransactions || !canViewCashierLogs ? 'transactions' : 'cashier-logs'
+  );
 
   // Sales Transactions state
   const [salesSummary, setSalesSummary] =
@@ -483,43 +492,49 @@ function SalesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/pos')}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
-        >
-          <Monitor className="h-4 w-4" />
-          <span>POS Terminal</span>
-        </button>
+        {canPos && (
+          <button
+            type="button"
+            onClick={() => navigate('/pos')}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+          >
+            <Monitor className="h-4 w-4" />
+            <span>POS Terminal</span>
+          </button>
+        )}
       </div>
 
       {/* Tabs */}
       <div className="border-b border-border flex items-center gap-6">
-        <button
-          type="button"
-          onClick={() => handleTabChange('transactions')}
-          className={`inline-flex items-center gap-2 pb-3 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'transactions'
-              ? 'border-zinc-900 dark:border-zinc-100 text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Receipt className="h-3.5 w-3.5" />
-          <span>Sales Transactions</span>
-        </button>
+        {canViewTransactions && (
+          <button
+            type="button"
+            onClick={() => handleTabChange('transactions')}
+            className={`inline-flex items-center gap-2 pb-3 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'transactions'
+                ? 'border-zinc-900 dark:border-zinc-100 text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Receipt className="h-3.5 w-3.5" />
+            <span>Sales Transactions</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => handleTabChange('cashier-logs')}
-          className={`inline-flex items-center gap-2 pb-3 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'cashier-logs'
-              ? 'border-zinc-900 dark:border-zinc-100 text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Wallet className="h-3.5 w-3.5" />
-          <span>Cashier Logs</span>
-        </button>
+        {canViewCashierLogs && (
+          <button
+            type="button"
+            onClick={() => handleTabChange('cashier-logs')}
+            className={`inline-flex items-center gap-2 pb-3 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'cashier-logs'
+                ? 'border-zinc-900 dark:border-zinc-100 text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            <span>Cashier Logs</span>
+          </button>
+        )}
       </div>
 
       {activeTab === 'transactions' ? (
@@ -884,7 +899,7 @@ function SalesPage() {
                               >
                                 <Eye className="h-4 w-4" />
                               </button>
-                              {sale.status === 'Completed' && (
+                              {canVoidRefund && sale.status === 'Completed' && (
                                 <button
                                   type="button"
                                   title="Process product return"

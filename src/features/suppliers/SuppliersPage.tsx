@@ -30,6 +30,7 @@ import {
 import { cn } from '../../utils/cn';
 import { SupplierActionModal } from './components/SupplierActionModal';
 import { SupplierDetailsModal } from './components/SupplierDetailsModal';
+import { usePermissions } from '../../hooks/usePermissions';
 import { SupplierFormModal } from './components/SupplierFormModal';
 
 const EMPTY_SUMMARY: SupplierPageSummary = {
@@ -49,6 +50,12 @@ const SUPPLIER_TABLE_SKELETON_COLUMNS: TableSkeletonColumn[] = [
 ];
 
 export function SuppliersPage() {
+  const { can } = usePermissions();
+  const canCreateSupplier = can('suppliers', 'create-supplier');
+  const canEditSupplier = can('suppliers', 'edit-supplier');
+  const canArchiveSupplier = can('suppliers', 'archive-supplier');
+  const canTrashSupplier = can('suppliers', 'trash-supplier');
+
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
   const [summary, setSummary] = useState<SupplierPageSummary>(EMPTY_SUMMARY);
   const [totalItems, setTotalItems] = useState(0);
@@ -164,16 +171,18 @@ export function SuppliersPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            setFormModal({ open: true, mode: 'create', supplier: null })
-          }
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Supplier</span>
-        </button>
+        {canCreateSupplier && (
+          <button
+            type="button"
+            onClick={() =>
+              setFormModal({ open: true, mode: 'create', supplier: null })
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Supplier</span>
+          </button>
+        )}
       </div>
 
       {/* KPI Summary Cards */}
@@ -376,51 +385,57 @@ export function SuppliersPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFormModal({
-                                open: true,
-                                mode: 'edit',
-                                supplier,
-                              })
-                            }
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-                            title={`Edit ${supplier.supplierName}`}
-                            aria-label={`Edit ${supplier.supplierName}`}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActionModal({
-                                open: true,
-                                mode: 'archive',
-                                supplier,
-                              })
-                            }
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
-                            title={`Archive ${supplier.supplierName}`}
-                            aria-label={`Archive ${supplier.supplierName}`}
-                          >
-                            <Archive className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActionModal({
-                                open: true,
-                                mode: 'trash',
-                                supplier,
-                              })
-                            }
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
-                            title={`Move ${supplier.supplierName} to trash`}
-                            aria-label={`Move ${supplier.supplierName} to trash`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {canEditSupplier && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormModal({
+                                  open: true,
+                                  mode: 'edit',
+                                  supplier,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                              title={`Edit ${supplier.supplierName}`}
+                              aria-label={`Edit ${supplier.supplierName}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canArchiveSupplier && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'archive',
+                                  supplier,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 transition-colors cursor-pointer"
+                              title={`Archive ${supplier.supplierName}`}
+                              aria-label={`Archive ${supplier.supplierName}`}
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canTrashSupplier && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActionModal({
+                                  open: true,
+                                  mode: 'trash',
+                                  supplier,
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer"
+                              title={`Move ${supplier.supplierName} to trash`}
+                              aria-label={`Move ${supplier.supplierName} to trash`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

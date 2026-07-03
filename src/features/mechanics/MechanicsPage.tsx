@@ -31,6 +31,7 @@ import {
   serviceCatalogApi,
   type ServiceCatalogItem,
 } from '../../config/api/serviceCatalog.api';
+import { usePermissions } from '../../hooks/usePermissions';
 import MechanicActionModal from './components/MechanicActionModal';
 import MechanicFormModal from './components/MechanicFormModal';
 import ServiceActionModal from './components/ServiceActionModal';
@@ -92,6 +93,11 @@ function formatAdjustment(amount: number): string {
 }
 
 function MechanicsPage() {
+  const { can } = usePermissions();
+  const canManageMechanics = can('services', 'manage-mechanics');
+  const canManageServiceCatalog = can('services', 'manage-service-catalog');
+  const canManageCommission = can('services', 'manage-commission');
+
   const [activeTab, setActiveTab] = useState<ServicesTab>('mechanics');
 
   // Mechanics state
@@ -321,34 +327,38 @@ function MechanicsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-          >
-            <Percent className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>Commission Split</span>
-          </button>
-
-          {activeTab === 'mechanics' ? (
+          {canManageCommission && (
             <button
               type="button"
-              onClick={openAddModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
-              <span>Add Mechanic</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={openAddServiceModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Service</span>
+              <Percent className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>Commission Split</span>
             </button>
           )}
+
+          {activeTab === 'mechanics'
+            ? canManageMechanics && (
+                <button
+                  type="button"
+                  onClick={openAddModal}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add Mechanic</span>
+                </button>
+              )
+            : canManageServiceCatalog && (
+                <button
+                  type="button"
+                  onClick={openAddServiceModal}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer shadow-xs"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add Service</span>
+                </button>
+              )}
         </div>
       </div>
 
@@ -545,24 +555,28 @@ function MechanicsPage() {
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                title="Edit mechanic"
-                                onClick={() => openEditModal(mechanic)}
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Record payout"
-                                onClick={() =>
-                                  toast.info('Payout modal coming next.')
-                                }
-                                className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
-                              >
-                                <Banknote className="h-4 w-4" />
-                              </button>
+                              {canManageMechanics && (
+                                <button
+                                  type="button"
+                                  title="Edit mechanic"
+                                  onClick={() => openEditModal(mechanic)}
+                                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                              )}
+                              {canManageCommission && (
+                                <button
+                                  type="button"
+                                  title="Record payout"
+                                  onClick={() =>
+                                    toast.info('Payout modal coming next.')
+                                  }
+                                  className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Banknote className="h-4 w-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title="Payout history"
@@ -575,26 +589,36 @@ function MechanicsPage() {
                               >
                                 <History className="h-4 w-4" />
                               </button>
-                              <button
-                                type="button"
-                                title="Archive mechanic"
-                                onClick={() =>
-                                  setActionTarget({ mechanic, mode: 'archive' })
-                                }
-                                className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
-                              >
-                                <Archive className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Move to trash"
-                                onClick={() =>
-                                  setActionTarget({ mechanic, mode: 'trash' })
-                                }
-                                className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                              {canManageMechanics && (
+                                <>
+                                  <button
+                                    type="button"
+                                    title="Archive mechanic"
+                                    onClick={() =>
+                                      setActionTarget({
+                                        mechanic,
+                                        mode: 'archive',
+                                      })
+                                    }
+                                    className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                  >
+                                    <Archive className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Move to trash"
+                                    onClick={() =>
+                                      setActionTarget({
+                                        mechanic,
+                                        mode: 'trash',
+                                      })
+                                    }
+                                    className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -724,42 +748,48 @@ function MechanicsPage() {
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                title="Edit service"
-                                onClick={() => openEditServiceModal(service)}
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Archive service"
-                                onClick={() =>
-                                  setServiceActionTarget({
-                                    service,
-                                    mode: 'archive',
-                                  })
-                                }
-                                className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
-                              >
-                                <Archive className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Move to trash"
-                                onClick={() =>
-                                  setServiceActionTarget({
-                                    service,
-                                    mode: 'trash',
-                                  })
-                                }
-                                className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
+                            {canManageServiceCatalog ? (
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  title="Edit service"
+                                  onClick={() => openEditServiceModal(service)}
+                                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Archive service"
+                                  onClick={() =>
+                                    setServiceActionTarget({
+                                      service,
+                                      mode: 'archive',
+                                    })
+                                  }
+                                  className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Move to trash"
+                                  onClick={() =>
+                                    setServiceActionTarget({
+                                      service,
+                                      mode: 'trash',
+                                    })
+                                  }
+                                  className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="block text-right text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );

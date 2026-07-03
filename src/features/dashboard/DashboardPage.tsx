@@ -33,6 +33,7 @@ import {
   type SalesPerformancePoint,
 } from '../../config/api/sales.api';
 import { useAuth } from '../../hooks/useAuth';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useTheme } from '../../hooks/useTheme';
 
 type ForecastRange = '7d' | 'semiannual' | 'annual';
@@ -173,7 +174,20 @@ function formatTooltipDateLabel(label: string): string {
 
 function DashboardPage() {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const { theme } = useTheme();
+  const canViewSalesSummary = can('dashboard', 'sales-summary');
+  const canViewSalesChart = can('dashboard', 'sales-chart');
+  const canViewStockAlerts = can('dashboard', 'stock-alerts');
+  const canViewRecentActivity = can('dashboard', 'recent-activity');
+  const canPos = can('pos');
+  const canInventory = can('inventory');
+  const canOrders = can('orders');
+  const canSales = can('sales');
+  const canAuditLog = can('audit-log');
+  const hasAnyQuickAccess = canPos || canInventory || canOrders || canSales;
+  const hasRightColumn =
+    hasAnyQuickAccess || canViewStockAlerts || canViewRecentActivity;
   const isDark = theme === 'dark';
   const actualSalesColor = '#3b82f6';
   const forecastColor = '#ef4444';
@@ -211,7 +225,8 @@ function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (USE_MOCK_CHART_DATA || forecastRange === '7d') return;
+    if (!canViewSalesChart || USE_MOCK_CHART_DATA || forecastRange === '7d')
+      return;
     let cancelled = false;
     const loadPerf = async () => {
       try {
@@ -235,7 +250,7 @@ function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [forecastRange]);
+  }, [canViewSalesChart, forecastRange]);
 
   const chartPoints = useMemo(() => {
     if (USE_MOCK_CHART_DATA) return buildMockDailySales(forecastRange);
@@ -299,23 +314,30 @@ function DashboardPage() {
     <div className="p-4 sm:p-6 lg:p-8">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* LEFT / MAIN COLUMN */}
-        <div className="xl:col-span-8 space-y-6">
+        <div
+          className={
+            hasRightColumn ? 'xl:col-span-8 space-y-6' : 'xl:col-span-12 space-y-6'
+          }
+        >
           {/* Welcome Banner */}
           <WelcomeBanner name={displayName} />
 
           {/* Store Overview KPIs */}
+          {canViewSalesSummary && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
                 Store Overview
               </h2>
-              <Link
-                to="/sales"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:text-muted-foreground transition-colors"
-              >
-                <span>Full report</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              {canSales && (
+                <Link
+                  to="/sales"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:text-muted-foreground transition-colors"
+                >
+                  <span>Full report</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
             </div>
 
             {loading ? (
@@ -382,8 +404,10 @@ function DashboardPage() {
               </div>
             )}
           </div>
+          )}
 
           {/* Sales & Forecasting Chart */}
+          {canViewSalesChart && (
           <div className="rounded-xl border border-border bg-card p-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <div>
@@ -547,8 +571,10 @@ function DashboardPage() {
               </span>
             </div>
           </div>
+          )}
 
           {/* Top Selling Products */}
+          {(canViewSalesSummary || canViewSalesChart) && (
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="flex flex-col gap-1 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
@@ -632,17 +658,21 @@ function DashboardPage() {
               </table>
             </div>
           </div>
+          )}
         </div>
 
         {/* RIGHT SIDEBAR COLUMN */}
+        {hasRightColumn && (
         <div className="xl:col-span-4 space-y-6">
           {/* Quick Access 2x2 Grid */}
+          {hasAnyQuickAccess && (
           <div className="rounded-xl border border-border bg-card p-5 space-y-3.5">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
               Quick Access
             </h2>
 
             <div className="grid grid-cols-2 gap-3">
+              {canPos && (
               <Link
                 to="/pos"
                 className="rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 p-4 text-white dark:text-zinc-900 transition-colors"
@@ -655,7 +685,9 @@ function DashboardPage() {
                   Start new sale
                 </p>
               </Link>
+              )}
 
+              {canInventory && (
               <Link
                 to="/inventory"
                 className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-4 transition-colors"
@@ -670,7 +702,9 @@ function DashboardPage() {
                   Manage stock
                 </p>
               </Link>
+              )}
 
+              {canOrders && (
               <Link
                 to="/orders"
                 className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-4 transition-colors"
@@ -683,7 +717,9 @@ function DashboardPage() {
                   Purchase &amp; returns
                 </p>
               </Link>
+              )}
 
+              {canSales && (
               <Link
                 to="/sales"
                 className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-4 transition-colors"
@@ -696,15 +732,19 @@ function DashboardPage() {
                   Invoices &amp; shifts
                 </p>
               </Link>
+              )}
             </div>
           </div>
+          )}
 
           {/* Stock Alerts */}
+          {canViewStockAlerts && (
           <div className="rounded-xl border border-border bg-card p-5 space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
                 Stock Alerts
               </h2>
+              {canInventory && (
               <Link
                 to="/inventory"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
@@ -712,6 +752,7 @@ function DashboardPage() {
               >
                 <ChevronRight className="h-4 w-4" />
               </Link>
+              )}
             </div>
 
             {loading ? (
@@ -766,19 +807,23 @@ function DashboardPage() {
               </div>
             )}
           </div>
+          )}
 
           {/* Recent Activity */}
+          {canViewRecentActivity && (
           <div className="rounded-xl border border-border bg-card p-5 space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
                 Recent Activity
               </h2>
+              {canAuditLog && (
               <Link
                 to="/audit-log"
                 className="text-xs font-semibold text-foreground hover:text-muted-foreground transition-colors"
               >
                 View all
               </Link>
+              )}
             </div>
 
             {loading ? (
@@ -820,7 +865,9 @@ function DashboardPage() {
               </div>
             )}
           </div>
+          )}
         </div>
+        )}
       </div>
     </div>
   );
