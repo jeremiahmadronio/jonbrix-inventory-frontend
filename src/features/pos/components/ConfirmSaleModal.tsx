@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { BaseModal } from '../../../components/ui';
 
 export interface ReviewSaleItem {
@@ -183,11 +183,7 @@ function ConfirmSaleModal({
             disabled={submitting}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
           >
-            {submitting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            )}
+            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             <span>Confirm & Complete Sale</span>
           </button>
         </div>

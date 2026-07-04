@@ -137,4 +137,6 @@ export const rolesApi = {
 
   archiveRole: (roleId: number) =>
     apiClient.put<void>(`/roles/${roleId}/archive`),
+
+  deleteRole: (roleId: number) => apiClient.delete<void>(`/roles/${roleId}`),
 };

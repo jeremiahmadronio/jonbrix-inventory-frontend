@@ -51,15 +51,16 @@ type ArchiveCategoryId =
 
 type PendingAction = {
   entity:
-    | 'inventory'
-    | 'products'
-    | 'suppliers'
-    | 'orders'
-    | 'supplier-returns'
-    | 'customer-returns'
-    | 'services'
-    | 'users'
-    | 'roles';
+  | 'inventory'
+  | 'products'
+  | 'suppliers'
+  | 'orders'
+  | 'supplier-returns'
+  | 'customer-returns'
+  | 'services'
+  | 'service-catalog'
+  | 'users'
+  | 'roles';
   kind: 'restore' | 'archive' | 'trash' | 'delete';
   id: number;
   name: string;
@@ -71,16 +72,16 @@ const ARCHIVE_CATEGORIES: {
   label: string;
   icon: LucideIcon;
 }[] = [
-  { id: 'inventory', label: 'Inventory', icon: History },
-  { id: 'products', label: 'Products (Master)', icon: Package },
-  { id: 'suppliers', label: 'Suppliers', icon: Truck },
-  { id: 'orders', label: 'Orders', icon: FileText },
-  { id: 'supplier-returns', label: 'Supplier Returns', icon: Archive },
-  { id: 'customer-returns', label: 'Customer Returns', icon: RotateCcw },
-  { id: 'services', label: 'Services', icon: Wrench },
-  { id: 'users', label: 'Users', icon: Users },
-  { id: 'roles', label: 'Roles', icon: Shield },
-];
+    { id: 'inventory', label: 'Inventory', icon: History },
+    { id: 'products', label: 'Products (Master)', icon: Package },
+    { id: 'suppliers', label: 'Suppliers', icon: Truck },
+    { id: 'orders', label: 'Orders', icon: FileText },
+    { id: 'supplier-returns', label: 'Supplier Returns', icon: Archive },
+    { id: 'customer-returns', label: 'Customer Returns', icon: RotateCcw },
+    { id: 'services', label: 'Services', icon: Wrench },
+    { id: 'users', label: 'Users', icon: Users },
+    { id: 'roles', label: 'Roles', icon: Shield },
+  ];
 
 const DELETE_SCHEDULE_OPTIONS = [
   { days: 7, label: '7 days', description: 'After one week' },
@@ -150,8 +151,9 @@ const CUSTOMER_RETURN_ARCHIVE_COLUMNS: TableSkeletonColumn[] = [
 ];
 
 const SERVICE_ARCHIVE_COLUMNS: TableSkeletonColumn[] = [
-  { header: 'Mechanic ID', widthClass: 'w-28' },
-  { header: 'Mechanic Name', widthClass: 'w-48' },
+  { header: 'ID / Code', widthClass: 'w-28' },
+  { header: 'Type', widthClass: 'w-24' },
+  { header: 'Name', widthClass: 'w-48' },
   { header: 'Status', widthClass: 'w-32' },
   { header: 'Actions', align: 'right', widthClass: 'w-20' },
 ];
@@ -855,6 +857,23 @@ export default function ArchivePage() {
         setPendingAction(null);
         setServicesLoading(true);
         setRefreshTick((t) => t + 1);
+      } else if (entity === 'service-catalog') {
+        if (kind === 'restore') {
+          await archiveApi.restoreServiceCatalogItem(id);
+          toast.success(`Restored service "${name}" to active catalog.`);
+        } else if (kind === 'archive') {
+          await archiveApi.moveServiceCatalogItemToArchive(id);
+          toast.success(`Moved service "${name}" to Archive.`);
+        } else if (kind === 'trash') {
+          await archiveApi.moveServiceCatalogItemToTrash(id);
+          toast.success(`Moved service "${name}" to Deleted Folder.`);
+        } else {
+          await archiveApi.permanentDeleteServiceCatalogItem(id);
+          toast.success(`Permanently deleted service "${name}".`);
+        }
+        setPendingAction(null);
+        setServicesLoading(true);
+        setRefreshTick((t) => t + 1);
       } else if (entity === 'users') {
         if (kind === 'restore') {
           await archiveApi.restoreUser(id);
@@ -959,11 +978,10 @@ export default function ArchivePage() {
             type="button"
             aria-pressed={!isTrash}
             onClick={() => handleViewChange('archive')}
-            className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-              !isTrash
+            className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition-colors cursor-pointer ${!isTrash
                 ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                 : 'text-muted-foreground hover:text-foreground'
-            }`}
+              }`}
           >
             <Archive className="h-4 w-4" />
             ARCHIVE
@@ -973,11 +991,10 @@ export default function ArchivePage() {
               type="button"
               aria-pressed={isTrash}
               onClick={() => handleViewChange('trash')}
-              className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                isTrash
+              className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition-colors cursor-pointer ${isTrash
                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               <Trash2 className="h-4 w-4" />
               DELETED FOLDER
@@ -1034,11 +1051,10 @@ export default function ArchivePage() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => handleCategoryChange(item.id)}
-                className={`inline-flex h-14 shrink-0 items-center gap-2.5 border-b-2 border-r border-r-border px-5 text-[11px] font-semibold uppercase tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-400 ${
-                  isSelected
+                className={`inline-flex h-14 shrink-0 items-center gap-2.5 border-b-2 border-r border-r-border px-5 text-[11px] font-semibold uppercase tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-400 ${isSelected
                     ? 'border-b-zinc-900 bg-background text-foreground dark:border-b-zinc-100'
                     : 'border-b-transparent text-muted-foreground hover:bg-muted/30 hover:text-foreground'
-                }`}
+                  }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 {item.label}
@@ -1166,7 +1182,7 @@ export default function ArchivePage() {
                           key={item.inventoryId}
                           className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40 transition-colors"
                         >
-                          <td className="py-3.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono font-medium text-foreground whitespace-nowrap tabular-nums">
                             {item.sku}
                           </td>
                           <td className="py-3.5 px-4 font-medium text-foreground">
@@ -1184,9 +1200,9 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                             {isTrash
                               ? renderDeleteScheduleCell(
-                                  item.daysRemaining,
-                                  item.scheduledDeleteDate
-                                )
+                                item.daysRemaining,
+                                item.scheduledDeleteDate
+                              )
                               : formatDate(item.updatedAt)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1325,7 +1341,7 @@ export default function ArchivePage() {
                           key={item.productId}
                           className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40 transition-colors"
                         >
-                          <td className="py-3.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono font-medium text-foreground whitespace-nowrap tabular-nums">
                             {item.sku}
                           </td>
                           <td className="py-3.5 px-4 font-medium text-foreground">
@@ -1346,9 +1362,9 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                             {isTrash
                               ? renderDeleteScheduleCell(
-                                  item.daysRemaining,
-                                  item.scheduledDeleteDate
-                                )
+                                item.daysRemaining,
+                                item.scheduledDeleteDate
+                              )
                               : formatDate(item.createdAt)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1500,9 +1516,9 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                             {isTrash
                               ? renderDeleteScheduleCell(
-                                  item.daysRemaining,
-                                  item.scheduledDeleteDate
-                                )
+                                item.daysRemaining,
+                                item.scheduledDeleteDate
+                              )
                               : formatDate(item.createdAt)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1651,9 +1667,9 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                             {isTrash
                               ? renderDeleteScheduleCell(
-                                  item.daysRemaining,
-                                  item.scheduledDeleteDate
-                                )
+                                item.daysRemaining,
+                                item.scheduledDeleteDate
+                              )
                               : formatDate(item.createdAt)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1805,9 +1821,9 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                             {isTrash
                               ? renderDeleteScheduleCell(
-                                  item.daysRemaining,
-                                  item.scheduledDeleteDate
-                                )
+                                item.daysRemaining,
+                                item.scheduledDeleteDate
+                              )
                               : formatDate(item.createdAt)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1948,7 +1964,7 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 font-mono font-medium text-foreground whitespace-nowrap">
                             {item.rmaNumber}
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono font-medium text-foreground whitespace-nowrap tabular-nums">
                             {item.invoiceNumber}
                           </td>
                           <td className="py-3.5 px-4 text-foreground whitespace-nowrap">
@@ -1963,9 +1979,9 @@ export default function ArchivePage() {
                           <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                             {isTrash
                               ? renderDeleteScheduleCell(
-                                  item.daysRemaining,
-                                  item.scheduledDeleteDate
-                                )
+                                item.daysRemaining,
+                                item.scheduledDeleteDate
+                              )
                               : formatDate(item.returnDate)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -2064,17 +2080,17 @@ export default function ArchivePage() {
                 </div>
                 <h2 className="text-sm font-semibold text-foreground">
                   {debouncedSearch
-                    ? 'No matching mechanics found'
+                    ? 'No matching services or mechanics found'
                     : isTrash
                       ? 'Deleted folder is empty'
-                      : 'No archived mechanics'}
+                      : 'No archived services or mechanics'}
                 </h2>
                 <p className="mt-1 max-w-md text-xs text-muted-foreground">
                   {debouncedSearch
                     ? 'Try adjusting your search query.'
                     : isTrash
-                      ? 'Mechanics moved to trash will appear here.'
-                      : 'Archived mechanics will appear here and can be restored anytime.'}
+                      ? 'Services and mechanics moved to trash will appear here.'
+                      : 'Archived services and mechanics will appear here and can be restored anytime.'}
                 </p>
               </div>
             ) : (
@@ -2083,8 +2099,9 @@ export default function ArchivePage() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <th className="py-3 px-4">Mechanic ID</th>
-                        <th className="py-3 px-4">Mechanic Name</th>
+                        <th className="py-3 px-4">ID / Code</th>
+                        <th className="py-3 px-4">Type</th>
+                        <th className="py-3 px-4">Name</th>
                         <th className="py-3 px-4">
                           {isTrash ? 'Auto-Delete Schedule' : 'Status'}
                         </th>
@@ -2092,96 +2109,109 @@ export default function ArchivePage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border text-sm">
-                      {serviceItems.map((item) => (
-                        <tr
-                          key={item.mechanicId}
-                          className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40 transition-colors"
-                        >
-                          <td className="py-3.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
-                            {item.mechanicCode}
-                          </td>
-                          <td className="py-3.5 px-4 font-medium text-foreground">
-                            {item.fullName}
-                          </td>
-                          <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
-                            {isTrash ? (
-                              renderDeleteScheduleCell(
-                                item.daysRemaining,
-                                item.scheduledDeleteDate
-                              )
-                            ) : (
-                              <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
-                                Archived
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                title="Restore mechanic"
-                                aria-label={`Restore ${item.fullName}`}
-                                onClick={() =>
-                                  setPendingAction({
-                                    entity: 'services',
-                                    kind: 'restore',
-                                    id: item.mechanicId,
-                                    name: item.fullName,
-                                    code: item.mechanicCode,
-                                  })
-                                }
-                                className="rounded-lg p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
-                              >
-                                <RotateCcw className="h-4 w-4" />
-                              </button>
-                              {isTrash && (
+                      {serviceItems.map((item) => {
+                        const isServiceItem = item.itemType === 'Service';
+                        const actionEntity = isServiceItem
+                          ? 'service-catalog'
+                          : 'services';
+                        return (
+                          <tr
+                            key={`${item.itemType}-${item.mechanicId}`}
+                            className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40 transition-colors"
+                          >
+                            <td className="py-3.5 px-4 font-mono font-medium text-foreground whitespace-nowrap tabular-nums">
+                              {item.mechanicCode}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap font-normal text-foreground">
+                              {isServiceItem ? 'Service' : 'Mechanic'}
+                            </td>
+                            <td className="py-3.5 px-4 font-normal text-foreground">
+                              {item.fullName}
+                            </td>
+                            <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
+                              {isTrash ? (
+                                renderDeleteScheduleCell(
+                                  item.daysRemaining,
+                                  item.scheduledDeleteDate
+                                )
+                              ) : (
+                                <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
+                                  Archived
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1">
                                 <button
                                   type="button"
-                                  title="Move to Archive"
-                                  aria-label={`Move ${item.fullName} to Archive`}
+                                  title={
+                                    isServiceItem
+                                      ? 'Restore service'
+                                      : 'Restore mechanic'
+                                  }
+                                  aria-label={`Restore ${item.fullName}`}
                                   onClick={() =>
                                     setPendingAction({
-                                      entity: 'services',
-                                      kind: 'archive',
+                                      entity: actionEntity,
+                                      kind: 'restore',
                                       id: item.mechanicId,
                                       name: item.fullName,
                                       code: item.mechanicCode,
                                     })
                                   }
-                                  className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                  className="rounded-lg p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
                                 >
-                                  <Archive className="h-4 w-4" />
+                                  <RotateCcw className="h-4 w-4" />
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                title={
-                                  isTrash
-                                    ? 'Permanently delete'
-                                    : 'Move to Deleted Folder'
-                                }
-                                aria-label={
-                                  isTrash
-                                    ? `Permanently delete ${item.fullName}`
-                                    : `Move ${item.fullName} to Deleted Folder`
-                                }
-                                onClick={() =>
-                                  setPendingAction({
-                                    entity: 'services',
-                                    kind: isTrash ? 'delete' : 'trash',
-                                    id: item.mechanicId,
-                                    name: item.fullName,
-                                    code: item.mechanicCode,
-                                  })
-                                }
-                                className="rounded-lg p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                                {isTrash && (
+                                  <button
+                                    type="button"
+                                    title="Move to Archive"
+                                    aria-label={`Move ${item.fullName} to Archive`}
+                                    onClick={() =>
+                                      setPendingAction({
+                                        entity: actionEntity,
+                                        kind: 'archive',
+                                        id: item.mechanicId,
+                                        name: item.fullName,
+                                        code: item.mechanicCode,
+                                      })
+                                    }
+                                    className="rounded-lg p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                  >
+                                    <Archive className="h-4 w-4" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  title={
+                                    isTrash
+                                      ? 'Permanently delete'
+                                      : 'Move to Deleted Folder'
+                                  }
+                                  aria-label={
+                                    isTrash
+                                      ? `Permanently delete ${item.fullName}`
+                                      : `Move ${item.fullName} to Deleted Folder`
+                                  }
+                                  onClick={() =>
+                                    setPendingAction({
+                                      entity: actionEntity,
+                                      kind: isTrash ? 'delete' : 'trash',
+                                      id: item.mechanicId,
+                                      name: item.fullName,
+                                      code: item.mechanicCode,
+                                    })
+                                  }
+                                  className="rounded-lg p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -2254,7 +2284,7 @@ export default function ArchivePage() {
                           key={item.userId}
                           className="hover:bg-muted/30 transition-colors"
                         >
-                          <td className="py-3.5 pl-5 pr-3 whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+                          <td className="py-3.5 pl-5 pr-3 whitespace-nowrap font-mono font-medium text-foreground tabular-nums">
                             {item.userCode}
                           </td>
                           <td className="py-3.5 px-3 whitespace-nowrap font-normal text-foreground">
@@ -2574,11 +2604,13 @@ export default function ArchivePage() {
                       ? 'Restore Customer Return'
                       : pendingAction.entity === 'services'
                         ? 'Restore Mechanic'
-                        : pendingAction.entity === 'users'
-                          ? 'Restore User'
-                          : pendingAction.entity === 'roles'
-                            ? 'Restore Role'
-                            : 'Restore Inventory Item'
+                        : pendingAction.entity === 'service-catalog'
+                          ? 'Restore Service'
+                          : pendingAction.entity === 'users'
+                            ? 'Restore User'
+                            : pendingAction.entity === 'roles'
+                              ? 'Restore Role'
+                              : 'Restore Inventory Item'
             : pendingAction?.kind === 'archive'
               ? 'Move to Archive'
               : pendingAction?.kind === 'trash'
@@ -2595,11 +2627,13 @@ export default function ArchivePage() {
                           ? 'Permanently Delete Customer Return'
                           : pendingAction?.entity === 'services'
                             ? 'Permanently Delete Mechanic'
-                            : pendingAction?.entity === 'users'
-                              ? 'Permanently Delete User'
-                              : pendingAction?.entity === 'roles'
-                                ? 'Permanently Delete Role'
-                                : 'Permanently Delete Item'
+                            : pendingAction?.entity === 'service-catalog'
+                              ? 'Permanently Delete Service'
+                              : pendingAction?.entity === 'users'
+                                ? 'Permanently Delete User'
+                                : pendingAction?.entity === 'roles'
+                                  ? 'Permanently Delete Role'
+                                  : 'Permanently Delete Item'
         }
         maxWidth="md"
       >
@@ -2625,11 +2659,13 @@ export default function ArchivePage() {
                             ? 'active customer returns'
                             : pendingAction.entity === 'services'
                               ? 'active mechanics'
-                              : pendingAction.entity === 'users'
-                                ? 'active users'
-                                : pendingAction.entity === 'roles'
-                                  ? 'active roles'
-                                  : 'active inventory'}
+                              : pendingAction.entity === 'service-catalog'
+                                ? 'active service catalog'
+                                : pendingAction.entity === 'users'
+                                  ? 'active users'
+                                  : pendingAction.entity === 'roles'
+                                    ? 'active roles'
+                                    : 'active inventory'}
                   ?
                 </>
               ) : pendingAction.kind === 'archive' ? (
@@ -2675,13 +2711,12 @@ export default function ArchivePage() {
                 type="button"
                 disabled={actionSubmitting}
                 onClick={() => void handleConfirmAction()}
-                className={`h-9 rounded-lg px-4 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
-                  pendingAction.kind === 'restore'
+                className={`h-9 rounded-lg px-4 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer ${pendingAction.kind === 'restore'
                     ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                     : pendingAction.kind === 'archive'
                       ? 'bg-amber-600 text-white hover:bg-amber-700'
                       : 'bg-red-600 text-white hover:bg-red-700'
-                }`}
+                  }`}
               >
                 {actionSubmitting
                   ? 'Processing...'
@@ -2730,11 +2765,10 @@ export default function ArchivePage() {
                     setDraftDeleteDays(String(option.days));
                     setDeleteScheduleError(null);
                   }}
-                  className={`rounded-lg border px-3 py-3 text-left transition-colors cursor-pointer ${
-                    isSelected
+                  className={`rounded-lg border px-3 py-3 text-left transition-colors cursor-pointer ${isSelected
                       ? 'border-zinc-900 bg-muted/50 dark:border-zinc-100'
                       : 'border-border hover:bg-muted/40'
-                  }`}
+                    }`}
                 >
                   <span className="block text-sm font-semibold text-foreground">
                     {option.label}

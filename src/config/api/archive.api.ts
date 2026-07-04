@@ -97,7 +97,9 @@ export interface ArchivedMechanicItem {
   mechanicId: number;
   mechanicCode: string;
   fullName: string;
-  earningsAdjustment: number;
+  itemType: 'Mechanic' | 'Service';
+  defaultFee: number | null;
+  earningsAdjustment: number | null;
   status: string;
   deletedAt: string | null;
   daysRemaining: number | null;
@@ -328,6 +330,26 @@ export const archiveApi = {
   permanentDeleteService: (mechanicId: number) =>
     apiClient.delete<void>(
       `${ARCHIVE_ENDPOINT}/services/${mechanicId}/permanent`
+    ),
+
+  restoreServiceCatalogItem: (serviceId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/service-catalog/${serviceId}/restore`
+    ),
+
+  moveServiceCatalogItemToTrash: (serviceId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/service-catalog/${serviceId}/move-to-trash`
+    ),
+
+  moveServiceCatalogItemToArchive: (serviceId: number) =>
+    apiClient.put<void>(
+      `${ARCHIVE_ENDPOINT}/service-catalog/${serviceId}/move-to-archive`
+    ),
+
+  permanentDeleteServiceCatalogItem: (serviceId: number) =>
+    apiClient.delete<void>(
+      `${ARCHIVE_ENDPOINT}/service-catalog/${serviceId}/permanent`
     ),
 
   listUsers: (params: ArchiveListParams) =>

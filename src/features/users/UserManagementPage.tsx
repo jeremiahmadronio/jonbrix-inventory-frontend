@@ -149,10 +149,13 @@ export default function UserManagementPage() {
   const [roleFormError, setRoleFormError] = useState<string | null>(null);
   const [savingRole, setSavingRole] = useState(false);
 
-  // Archive role modal state
+  // Archive / Delete role modal state
   const [archivingRoleTarget, setArchivingRoleTarget] =
     useState<RoleItem | null>(null);
   const [archivingRole, setArchivingRole] = useState(false);
+  const [deletingRoleTarget, setDeletingRoleTarget] =
+    useState<RoleItem | null>(null);
+  const [deletingRole, setDeletingRole] = useState(false);
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -276,13 +279,13 @@ export default function UserManagementPage() {
     setRolePermissions(
       role
         ? role.permissions.map((p) => ({
-            module: p.module,
-            actions: [...p.actions],
-          }))
+          module: p.module,
+          actions: [...p.actions],
+        }))
         : permissionModules.map((module) => ({
-            module: module.id,
-            actions: module.actions.map((action) => action.id),
-          }))
+          module: module.id,
+          actions: module.actions.map((action) => action.id),
+        }))
     );
     setRoleFormError(null);
     setRoleModalOpen(true);
@@ -320,12 +323,12 @@ export default function UserManagementPage() {
       return hasAllActions
         ? otherModules
         : [
-            ...otherModules,
-            {
-              module: moduleId,
-              actions: module.actions.map((action) => action.id),
-            },
-          ];
+          ...otherModules,
+          {
+            module: moduleId,
+            actions: module.actions.map((action) => action.id),
+          },
+        ];
     });
     setRoleFormError(null);
   };
@@ -405,6 +408,25 @@ export default function UserManagementPage() {
       toast.error(message);
     } finally {
       setArchivingRole(false);
+    }
+  };
+
+  const confirmDeleteRole = async () => {
+    if (!deletingRoleTarget) return;
+    setDeletingRole(true);
+    try {
+      await rolesApi.deleteRole(deletingRoleTarget.roleId);
+      toast.success(
+        `Role "${deletingRoleTarget.name}" moved to Deleted Folder.`
+      );
+      setDeletingRoleTarget(null);
+      await Promise.all([fetchRolesAndCatalog(), fetchSummary()]);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to delete role.';
+      toast.error(message);
+    } finally {
+      setDeletingRole(false);
     }
   };
 
@@ -595,17 +617,17 @@ export default function UserManagementPage() {
         </div>
         {((activeTab === 'users' && canCreateUser) ||
           (activeTab === 'roles' && canManagePermissions)) && (
-          <button
-            type="button"
-            onClick={() =>
-              activeTab === 'users' ? openUserModal() : openRoleModal()
-            }
-            className="inline-flex h-9 cursor-pointer items-center gap-2 self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
-          >
-            <Plus className="h-4 w-4" />
-            {activeTab === 'users' ? 'Add User' : 'Add Role'}
-          </button>
-        )}
+            <button
+              type="button"
+              onClick={() =>
+                activeTab === 'users' ? openUserModal() : openRoleModal()
+              }
+              className="inline-flex h-9 cursor-pointer items-center gap-2 self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              <Plus className="h-4 w-4" />
+              {activeTab === 'users' ? 'Add User' : 'Add Role'}
+            </button>
+          )}
       </header>
 
       {!summaryLoaded ? (
@@ -653,11 +675,10 @@ export default function UserManagementPage() {
             role="tab"
             aria-selected={activeTab === 'users'}
             onClick={() => setActiveTab('users')}
-            className={`inline-flex h-12 items-center gap-2 border-b-2 border-r border-r-border px-5 text-xs font-semibold uppercase tracking-wide transition-colors ${
-              activeTab === 'users'
-                ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
-                : 'border-b-transparent text-muted-foreground hover:text-foreground'
-            }`}
+            className={`inline-flex h-12 items-center gap-2 border-b-2 border-r border-r-border px-5 text-xs font-semibold uppercase tracking-wide transition-colors ${activeTab === 'users'
+              ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
+              : 'border-b-transparent text-muted-foreground hover:text-foreground'
+              }`}
           >
             <UserRound className="h-4 w-4" />
             Users
@@ -668,11 +689,10 @@ export default function UserManagementPage() {
               role="tab"
               aria-selected={activeTab === 'roles'}
               onClick={() => setActiveTab('roles')}
-              className={`inline-flex h-12 items-center gap-2 border-b-2 px-5 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                activeTab === 'roles'
-                  ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
-                  : 'border-b-transparent text-muted-foreground hover:text-foreground'
-              }`}
+              className={`inline-flex h-12 items-center gap-2 border-b-2 px-5 text-xs font-semibold uppercase tracking-wide transition-colors ${activeTab === 'roles'
+                ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
+                : 'border-b-transparent text-muted-foreground hover:text-foreground'
+                }`}
             >
               <Shield className="h-4 w-4" />
               Roles &amp; Permissions
@@ -848,11 +868,10 @@ export default function UserManagementPage() {
                                             ? `Unlock ${item.username}`
                                             : `Lock ${item.username}`
                                         }
-                                        className={`rounded-md p-1.5 text-muted-foreground transition-colors cursor-pointer ${
-                                          item.isLocked
-                                            ? 'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
-                                            : 'hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400'
-                                        }`}
+                                        className={`rounded-md p-1.5 text-muted-foreground transition-colors cursor-pointer ${item.isLocked
+                                          ? 'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
+                                          : 'hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400'
+                                          }`}
                                       >
                                         {item.isLocked ? (
                                           <Unlock className="h-4 w-4" />
@@ -1037,15 +1056,26 @@ export default function UserManagementPage() {
                           <Users className="h-4 w-4" />
                         </button>
                         {!isCurrentRole && !isAdministrator && (
-                          <button
-                            type="button"
-                            onClick={() => setArchivingRoleTarget(role)}
-                            title={`Archive ${role.name}`}
-                            aria-label={`Archive ${role.name}`}
-                            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
-                          >
-                            <Archive className="h-4 w-4" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setArchivingRoleTarget(role)}
+                              title={`Archive ${role.name}`}
+                              aria-label={`Archive ${role.name}`}
+                              className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingRoleTarget(role)}
+                              title={`Delete ${role.name}`}
+                              aria-label={`Delete ${role.name}`}
+                              className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </article>
@@ -1224,6 +1254,44 @@ export default function UserManagementPage() {
               className="h-9 cursor-pointer rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50"
             >
               {archivingRole ? 'Archiving...' : 'Archive Role'}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
+
+      <BaseModal
+        isOpen={deletingRoleTarget !== null}
+        onClose={() => {
+          if (!deletingRole) setDeletingRoleTarget(null);
+        }}
+        title="Delete Role"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Move{' '}
+            <span className="font-semibold text-foreground">
+              {deletingRoleTarget?.name}
+            </span>{' '}
+            to the Deleted Folder? You can still restore it or permanently
+            delete it from the Deleted Folder later.
+          </p>
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setDeletingRoleTarget(null)}
+              disabled={deletingRole}
+              className="h-9 cursor-pointer rounded-lg border border-border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmDeleteRole()}
+              disabled={deletingRole}
+              className="h-9 cursor-pointer rounded-lg bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+            >
+              {deletingRole ? 'Deleting...' : 'Move to Trash'}
             </button>
           </div>
         </div>
@@ -1555,11 +1623,10 @@ export default function UserManagementPage() {
               type="button"
               onClick={() => void confirmToggleLockUser()}
               disabled={togglingLock}
-              className={`h-9 cursor-pointer rounded-lg px-4 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${
-                lockToggleTarget?.isLocked
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : 'bg-red-600 hover:bg-red-700'
-              }`}
+              className={`h-9 cursor-pointer rounded-lg px-4 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${lockToggleTarget?.isLocked
+                ? 'bg-emerald-600 hover:bg-emerald-700'
+                : 'bg-red-600 hover:bg-red-700'
+                }`}
             >
               {togglingLock
                 ? lockToggleTarget?.isLocked
