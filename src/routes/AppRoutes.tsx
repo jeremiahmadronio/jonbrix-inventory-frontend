@@ -7,11 +7,14 @@ import LoginPage from '../features/auth/LoginPage';
 import DashboardPage from '../features/dashboard/DashboardPage';
 import InventoryPage from '../features/inventory/InventoryPage';
 import MechanicsPage from '../features/mechanics/MechanicsPage';
+import NotificationsPage from '../features/notifications/NotificationsPage';
 import OrdersPage from '../features/orders/OrdersPage';
 import PosTerminalPage from '../features/pos/PosTerminalPage';
 import ProductsPage from '../features/products/ProductsPage';
+import ProfilePage from '../features/profile/ProfilePage';
 import ReportsPage from '../features/reports/ReportsPage';
 import SalesPage from '../features/sales/SalesPage';
+import SettingsPage from '../features/settings/SettingsPage';
 import SuppliersPage from '../features/suppliers/SuppliersPage';
 import UserManagementPage from '../features/users/UserManagementPage';
 import { useAuth } from '../hooks/useAuth';
@@ -164,15 +167,9 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="/profile" element={<PagePlaceholder title="Profile" />} />
-        <Route
-          path="/notifications"
-          element={<PagePlaceholder title="Notifications" />}
-        />
-        <Route
-          path="/settings"
-          element={<PagePlaceholder title="Settings" />}
-        />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
       <Route path="*" element={<DefaultRedirect />} />

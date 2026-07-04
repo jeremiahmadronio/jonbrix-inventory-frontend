@@ -111,6 +111,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!res.data) {
         throw new Error('Invalid login response from server');
       }
+      if (res.data.requiresTotp) {
+        return res.data;
+      }
+      if (!res.data.accessToken || !res.data.user) {
+        throw new Error('Invalid login response from server');
+      }
       persistSession(res.data.accessToken, res.data.user);
       setUser(res.data.user);
       return res.data;

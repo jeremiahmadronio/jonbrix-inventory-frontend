@@ -7,10 +7,12 @@ export interface AuthUser {
   fullName: string;
   employeeCode: string | null;
   email: string | null;
+  address?: string | null;
   role: string;
   avatarUrl: string | null;
   isRootAdmin: boolean;
   mustChangePassword?: boolean;
+  totpEnabled?: boolean;
   permissions: Record<string, string[]>;
 }
 
@@ -24,14 +26,16 @@ export interface LoginPayload {
   username: string;
   password: string;
   forceDisconnect?: boolean;
+  totpCode?: string;
 }
 
 export interface LoginResponse {
-  accessToken: string;
-  sessionToken: string;
+  accessToken: string | null;
+  sessionToken: string | null;
   mustChangePassword: boolean;
   totpEnabled: boolean;
-  user: AuthUser;
+  requiresTotp?: boolean;
+  user: AuthUser | null;
 }
 
 /** Returns a stable browser device identifier for single-session enforcement. */

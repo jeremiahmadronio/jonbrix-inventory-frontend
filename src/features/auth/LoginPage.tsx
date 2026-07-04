@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import loginBgDesktop from '../../assets/login_bg.webp';
@@ -13,7 +14,7 @@ import {
 } from './components/ForgotPasswordForm';
 import { LoginForm, type LoginFormValues } from './components/LoginForm';
 
-type AuthView = 'login' | 'forgot-password';
+type AuthView = 'login' | 'forgot-password' | 'totp';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -23,6 +24,12 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [hasSessionConflict, setHasSessionConflict] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pendingCreds, setPendingCreds] = useState<{
+    username: string;
+    password: string;
+    forceDisconnect: boolean;
+  } | null>(null);
+  const [totpCode, setTotpCode] = useState('');
 
   if (isAuthenticated) {
     if (user?.mustChangePassword) {
@@ -36,7 +43,8 @@ export function LoginPage() {
 
   const executeLogin = async (
     { username, password }: LoginFormValues,
-    forceDisconnect = false
+    forceDisconnect = false,
+    code?: string
   ) => {
     setError(null);
     setHasSessionConflict(false);
@@ -52,7 +60,20 @@ export function LoginPage() {
         username,
         password,
         forceDisconnect,
+        totpCode: code,
       });
+
+      if (result.requiresTotp) {
+        setPendingCreds({ username, password, forceDisconnect });
+        setTotpCode('');
+        setView('totp');
+        return;
+      }
+
+      if (!result.user) {
+        setError('Invalid login response from server.');
+        return;
+      }
 
       if (result.mustChangePassword || result.user.mustChangePassword) {
         toast.info('Please set a new password to finish signing in.');
@@ -73,6 +94,24 @@ export function LoginPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleVerifyTotp = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!pendingCreds) {
+      setView('login');
+      return;
+    }
+    const cleanCode = totpCode.replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setError('Enter the 6-digit code from your authenticator app.');
+      return;
+    }
+    await executeLogin(
+      { username: pendingCreds.username, password: pendingCreds.password },
+      pendingCreds.forceDisconnect,
+      cleanCode
+    );
   };
 
   const handleForgotPassword = async ({
@@ -177,6 +216,68 @@ export function LoginPage() {
               error={error}
               loading={loading}
             />
+          ) : view === 'totp' ? (
+            <form onSubmit={handleVerifyTotp} className="space-y-5">
+              <div>
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-900">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <h2 className="text-xl font-bold tracking-tight text-zinc-950">
+                  Two-Factor Verification
+                </h2>
+                <p className="mt-1 text-sm text-zinc-500">
+                  Enter the 6-digit code from your authenticator app to finish
+                  signing in.
+                </p>
+              </div>
+
+              {error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Authentication Code
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoFocus
+                  value={totpCode}
+                  onChange={(e) =>
+                    setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  placeholder="000000"
+                  className="h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-center font-mono text-2xl font-semibold tracking-[0.4em] text-zinc-950 outline-none focus:border-zinc-900"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || totpCode.length !== 6}
+                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-zinc-950 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>Verify &amp; Sign In</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setPendingCreds(null);
+                  setTotpCode('');
+                  setView('login');
+                }}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to sign in</span>
+              </button>
+            </form>
           ) : (
             <ForgotPasswordForm
               onSubmit={handleForgotPassword}
