@@ -1,9 +1,12 @@
+import { useEffect, useRef } from 'react';
 import { CheckCircle2, Printer } from 'lucide-react';
 import { BaseModal } from '../../../components/ui';
 import type { PosCheckoutReceipt } from '../../../config/api/pos.api';
+import type { SystemSettings } from '../../../config/api/settings.api';
 
 interface PosReceiptModalProps {
   receipt: PosCheckoutReceipt | null;
+  storeSettings?: SystemSettings | null;
   onClose: () => void;
 }
 
@@ -54,7 +57,19 @@ function buildBarcodeSvg(code: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} 34" width="210" height="34" preserveAspectRatio="none">${bars.join('')}</svg>`;
 }
 
-function printThermalReceipt(receipt: PosCheckoutReceipt) {
+function printThermalReceipt(
+  receipt: PosCheckoutReceipt,
+  storeSettings?: SystemSettings | null
+) {
+  const storeName =
+    storeSettings?.storeName?.trim() ||
+    'JONBRIX Motorcycle Parts & Accessories';
+  const storeAddress =
+    storeSettings?.storeAddress?.trim() ||
+    'Blk 77 Lot 68 Ascencion Ave., Greater Lagro, Quezon City';
+  const storePhone = storeSettings?.storePhone?.trim() || '';
+  const receiptFooter =
+    storeSettings?.receiptFooter?.trim() || 'Thank you for shopping with us!';
   const now = new Date();
   const dateStr = now.toLocaleDateString('en-PH', {
     month: '2-digit',
@@ -72,7 +87,7 @@ function printThermalReceipt(receipt: PosCheckoutReceipt) {
     0
   );
 
-  const pageHeightMm = Math.max(138, 112 + receipt.items.length * 11);
+  const pageHeightMm = Math.max(144, 118 + receipt.items.length * 11);
 
   const itemsHtml = receipt.items
     .map((item) => {
@@ -210,10 +225,9 @@ function printThermalReceipt(receipt: PosCheckoutReceipt) {
 <body>
   <div class="receipt">
     <div class="center">
-      <div class="store-name">JONBRIX</div>
-      <div class="store-sub">MOTORCYCLE PARTS &amp; ACCESSORIES</div>
-      <div class="store-sub">Blk 77 Lot 68 Ascencion Ave.,</div>
-      <div class="store-sub">Greater Lagro, Quezon City</div>
+      <div class="store-name">${escapeHtml(storeName.toUpperCase())}</div>
+      <div class="store-sub">${escapeHtml(storeAddress)}</div>
+      ${storePhone ? `<div class="store-sub">Tel: ${escapeHtml(storePhone)}</div>` : ''}
       <div class="store-sub" style="margin-top: 4px; font-weight: 700;">OFFICIAL SALES RECEIPT</div>
     </div>
 
@@ -244,7 +258,7 @@ function printThermalReceipt(receipt: PosCheckoutReceipt) {
     </div>
 
     <div class="center footer">
-      <p>Thank you for shopping with us!</p>
+      <p>${escapeHtml(receiptFooter)}</p>
       <p>${dateStr} &nbsp;&nbsp; ${timeStr}</p>
       <p>*** CUSTOMER COPY ***</p>
     </div>
@@ -307,7 +321,28 @@ function printThermalReceipt(receipt: PosCheckoutReceipt) {
   };
 }
 
-function PosReceiptModal({ receipt, onClose }: PosReceiptModalProps) {
+function PosReceiptModal({
+  receipt,
+  storeSettings,
+  onClose,
+}: PosReceiptModalProps) {
+  const lastAutoPrintedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (
+      receipt &&
+      storeSettings?.autoPrintReceipt &&
+      lastAutoPrintedRef.current !== receipt.invoiceCode
+    ) {
+      lastAutoPrintedRef.current = receipt.invoiceCode;
+      printThermalReceipt(receipt, storeSettings);
+    }
+  }, [receipt, storeSettings]);
+
+  const displayStoreName =
+    storeSettings?.storeName?.trim() ||
+    'JONBRIX Motorcycle Parts & Accessories';
+
   return (
     <BaseModal
       isOpen={Boolean(receipt)}
@@ -320,7 +355,7 @@ function PosReceiptModal({ receipt, onClose }: PosReceiptModalProps) {
           <div className="flex flex-col items-center text-center pb-3 border-b border-border">
             <CheckCircle2 className="h-10 w-10 text-emerald-600 dark:text-emerald-400 mb-2" />
             <p className="text-base font-bold text-foreground">
-              JONBRIX Motorcycle Parts & Accessories
+              {displayStoreName}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
               {receipt.invoiceCode} • {receipt.paymentMethod}
@@ -400,7 +435,7 @@ function PosReceiptModal({ receipt, onClose }: PosReceiptModalProps) {
           <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border">
             <button
               type="button"
-              onClick={() => printThermalReceipt(receipt)}
+              onClick={() => printThermalReceipt(receipt, storeSettings)}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-4 text-xs font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />

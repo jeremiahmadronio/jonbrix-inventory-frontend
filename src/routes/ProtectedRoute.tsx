@@ -11,12 +11,14 @@ interface ProtectedRouteProps {
   children: ReactNode;
   requiredModule?: string;
   requiredAction?: string;
+  requireRootAdmin?: boolean;
 }
 
 export function ProtectedRoute({
   children,
   requiredModule,
   requiredAction,
+  requireRootAdmin = false,
 }: ProtectedRouteProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
@@ -39,6 +41,13 @@ export function ProtectedRoute({
   }
   if (!user?.mustChangePassword && isChangePasswordRoute) {
     return <Navigate to={getDefaultLandingRoute(user)} replace />;
+  }
+
+  if (requireRootAdmin && !user?.isRootAdmin) {
+    const fallback = getDefaultLandingRoute(user);
+    if (fallback !== location.pathname) {
+      return <Navigate to={fallback} replace />;
+    }
   }
 
   if (

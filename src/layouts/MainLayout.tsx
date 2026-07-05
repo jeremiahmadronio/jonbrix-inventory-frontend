@@ -170,18 +170,20 @@ export function MainLayout() {
               )}
             </button>
 
-            <Link
-              to="/settings"
-              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-                location.pathname === '/settings'
-                  ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-100'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-              }`}
-              title="Settings"
-              aria-label="Settings"
-            >
-              <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </Link>
+            {user?.isRootAdmin && (
+              <Link
+                to="/settings"
+                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                  location.pathname === '/settings'
+                    ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                }`}
+                title="Settings"
+                aria-label="Settings"
+              >
+                <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              </Link>
+            )}
 
             <div className="mx-1.5 h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
 

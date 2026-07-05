@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bell,
   ChevronDown,
+  Loader2,
   Lock,
   Receipt,
   Save,
@@ -9,6 +10,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  settingsApi,
+  type UpdateSystemSettingsPayload,
+} from '../../config/api/settings.api';
 
 type SettingsSectionId = 'store' | 'pos' | 'notifications' | 'security';
 
@@ -85,8 +90,10 @@ function ToggleSwitch({
 export default function SettingsPage() {
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>('store');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  // Store & General mock state
+  // Store & General
   const [storeName, setStoreName] = useState(
     'JONBRIX Motorcycle Parts & Accessories'
   );
@@ -96,7 +103,7 @@ export default function SettingsPage() {
   const [storePhone, setStorePhone] = useState('0917-000-0000');
   const [timezone, setTimezone] = useState('Asia/Manila');
 
-  // POS & Checkout mock state
+  // POS & Checkout
   const [taxRate, setTaxRate] = useState('3');
   const [receiptFooter, setReceiptFooter] = useState(
     'Thank you for shopping with us!'
@@ -104,19 +111,69 @@ export default function SettingsPage() {
   const [autoPrintReceipt, setAutoPrintReceipt] = useState(false);
   const [warnLowStockPos, setWarnLowStockPos] = useState(true);
 
-  // Notifications mock state
+  // Notifications
   const [notifyLowStock, setNotifyLowStock] = useState(true);
   const [notifyOrders, setNotifyOrders] = useState(true);
   const [notifyReturns, setNotifyReturns] = useState(true);
   const [notifySecurity, setNotifySecurity] = useState(true);
 
-  // Security mock state
+  // Security
   const [sessionTimeout, setSessionTimeout] = useState('30');
   const [singleSession, setSingleSession] = useState(true);
   const [enforceStrongPwd, setEnforceStrongPwd] = useState(true);
 
-  const handleSaveMock = (sectionLabel: string) => {
-    toast.success(`${sectionLabel} settings saved (preview mode).`);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await settingsApi.getSystemSettings();
+        if (cancelled || !res.data) return;
+        const s = res.data;
+        setStoreName(s.storeName);
+        setStoreAddress(s.storeAddress);
+        setStorePhone(s.storePhone);
+        setTimezone(s.timezone);
+        setTaxRate(String(s.taxRate));
+        setReceiptFooter(s.receiptFooter);
+        setAutoPrintReceipt(Boolean(s.autoPrintReceipt));
+        setWarnLowStockPos(Boolean(s.warnLowStockPos));
+        setNotifyLowStock(Boolean(s.notifyLowStock));
+        setNotifyOrders(Boolean(s.notifyOrders));
+        setNotifyReturns(Boolean(s.notifyReturns));
+        setNotifySecurity(Boolean(s.notifySecurity));
+        setSessionTimeout(String(s.sessionTimeoutMinutes));
+        setSingleSession(Boolean(s.singleSession));
+        setEnforceStrongPwd(Boolean(s.enforceStrongPassword));
+      } catch (err) {
+        if (!cancelled) {
+          toast.error(
+            err instanceof Error ? err.message : 'Failed to load settings.'
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSave = async (
+    sectionLabel: string,
+    payload: UpdateSystemSettingsPayload
+  ) => {
+    setSaving(true);
+    try {
+      await settingsApi.updateSystemSettings(payload);
+      toast.success(`${sectionLabel} settings saved.`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to save settings.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -220,10 +277,22 @@ export default function SettingsPage() {
               <div className="flex justify-end border-t border-border pt-4">
                 <button
                   type="button"
-                  onClick={() => handleSaveMock('Store & General')}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+                  disabled={loading || saving}
+                  onClick={() =>
+                    void handleSave('Store & General', {
+                      storeName: storeName.trim(),
+                      storeAddress: storeAddress.trim(),
+                      storePhone: storePhone.trim(),
+                      timezone,
+                    })
+                  }
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-60"
                 >
-                  <Save className="h-3.5 w-3.5" />
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
                   <span>Save Changes</span>
                 </button>
               </div>
@@ -300,10 +369,31 @@ export default function SettingsPage() {
               <div className="flex justify-end border-t border-border pt-4">
                 <button
                   type="button"
-                  onClick={() => handleSaveMock('POS & Checkout')}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+                  disabled={loading || saving}
+                  onClick={() => {
+                    const parsedTax = Number(taxRate);
+                    if (
+                      Number.isNaN(parsedTax) ||
+                      parsedTax < 0 ||
+                      parsedTax > 100
+                    ) {
+                      toast.error('Tax rate must be between 0 and 100.');
+                      return;
+                    }
+                    void handleSave('POS & Checkout', {
+                      taxRate: parsedTax,
+                      receiptFooter: receiptFooter.trim(),
+                      autoPrintReceipt,
+                      warnLowStockPos,
+                    });
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-60"
                 >
-                  <Save className="h-3.5 w-3.5" />
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
                   <span>Save Changes</span>
                 </button>
               </div>
@@ -352,10 +442,22 @@ export default function SettingsPage() {
               <div className="flex justify-end border-t border-border pt-4">
                 <button
                   type="button"
-                  onClick={() => handleSaveMock('Notification')}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+                  disabled={loading || saving}
+                  onClick={() =>
+                    void handleSave('Notification', {
+                      notifyLowStock,
+                      notifyOrders,
+                      notifyReturns,
+                      notifySecurity,
+                    })
+                  }
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-60"
                 >
-                  <Save className="h-3.5 w-3.5" />
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
                   <span>Save Changes</span>
                 </button>
               </div>
@@ -419,10 +521,21 @@ export default function SettingsPage() {
               <div className="flex justify-end border-t border-border pt-4">
                 <button
                   type="button"
-                  onClick={() => handleSaveMock('Security')}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+                  disabled={loading || saving}
+                  onClick={() =>
+                    void handleSave('Security', {
+                      sessionTimeoutMinutes: Number(sessionTimeout) || 0,
+                      singleSession,
+                      enforceStrongPassword: enforceStrongPwd,
+                    })
+                  }
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-60"
                 >
-                  <Save className="h-3.5 w-3.5" />
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
                   <span>Save Changes</span>
                 </button>
               </div>

@@ -24,6 +24,10 @@ import {
   type PosMechanicOption,
 } from '../../config/api/pos.api';
 import type { CashierShiftRow } from '../../config/api/sales.api';
+import {
+  settingsApi,
+  type SystemSettings,
+} from '../../config/api/settings.api';
 import { useAuth } from '../../hooks/useAuth';
 import { usePermissions } from '../../hooks/usePermissions';
 import {
@@ -100,6 +104,9 @@ function PosTerminalPage() {
   // Data state
   const [catalog, setCatalog] = useState<PosCatalogItem[]>([]);
   const [mechanics, setMechanics] = useState<PosMechanicOption[]>([]);
+  const [systemSettings, setSystemSettings] = useState<SystemSettings | null>(
+    null
+  );
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [activeShift, setActiveShift] = useState<CashierShiftRow | null>(null);
   const [shiftChecked, setShiftChecked] = useState(false);
@@ -170,14 +177,16 @@ function PosTerminalPage() {
     let cancelled = false;
     const loadInitial = async () => {
       try {
-        const [catRes, mechRes, shiftRes] = await Promise.all([
+        const [catRes, mechRes, shiftRes, settingsRes] = await Promise.all([
           posApi.getCatalog(),
           posApi.getMechanics(),
           posApi.getActiveShift(),
+          settingsApi.getSystemSettings().catch(() => null),
         ]);
         if (cancelled) return;
         if (catRes.data) setCatalog(catRes.data);
         if (mechRes.data) setMechanics(mechRes.data);
+        if (settingsRes?.data) setSystemSettings(settingsRes.data);
         const shift = shiftRes.data ?? null;
         setActiveShift(shift);
         if (!shift && canManageShift) {
@@ -255,9 +264,13 @@ function PosTerminalPage() {
       ),
     [cart]
   );
+  const activeTaxRate =
+    systemSettings?.taxRate !== undefined && systemSettings?.taxRate !== null
+      ? Number(systemSettings.taxRate)
+      : DEFAULT_TAX_RATE;
   const taxAmount = useMemo(
-    () => Math.round(subtotal * (DEFAULT_TAX_RATE / 100) * 100) / 100,
-    [subtotal]
+    () => Math.round(subtotal * (activeTaxRate / 100) * 100) / 100,
+    [subtotal, activeTaxRate]
   );
   const grandTotal = useMemo(
     () => Math.round((subtotal + taxAmount) * 100) / 100,
@@ -471,7 +484,7 @@ function PosTerminalPage() {
         contactNumber: contactNumber.trim() || undefined,
         paymentMethod,
         amountTendered: paymentMethod === 'Cash' ? amountTendered : grandTotal,
-        taxRate: DEFAULT_TAX_RATE,
+        taxRate: activeTaxRate,
         items: cart.map((c) => ({
           productId: c.product.productId,
           quantity: c.quantity,
@@ -971,7 +984,7 @@ function PosTerminalPage() {
               </span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>TAX ({DEFAULT_TAX_RATE}%)</span>
+              <span>TAX ({activeTaxRate}%)</span>
               <span className="tabular-nums text-foreground">
                 {formatCurrency(taxAmount)}
               </span>
@@ -1223,7 +1236,7 @@ function PosTerminalPage() {
           };
         })}
         subtotal={subtotal}
-        taxRate={DEFAULT_TAX_RATE}
+        taxRate={activeTaxRate}
         taxAmount={taxAmount}
         grandTotal={grandTotal}
         amountTendered={amountTendered}
@@ -1246,6 +1259,7 @@ function PosTerminalPage() {
       {/* Receipt Modal */}
       <PosReceiptModal
         receipt={receipt}
+        storeSettings={systemSettings}
         onClose={() => setReceipt(null)}
       />
 
