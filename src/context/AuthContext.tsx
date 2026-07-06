@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import {
   authApi,
   type AuthUser,
@@ -6,6 +7,10 @@ import {
   type LoginResponse,
 } from '../config/api/auth.api';
 import { ApiClientError } from '../config/api/client';
+import {
+  settingsApi,
+  type SystemSettings,
+} from '../config/api/settings.api';
 import { STORAGE_KEYS } from '../config/constants';
 import { AuthContext } from './authContextValue';
 
@@ -38,6 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const hasToken = Boolean(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN));
     return hasToken && !loadStoredUser();
   });
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState<number>(30);
+  const lastActivityRef = useRef<number>(0);
+  const idleLogoutTriggeredRef = useRef<boolean>(false);
 
   const refreshUser = useCallback(async () => {
     const res = await authApi.me();
@@ -136,6 +144,85 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
     }
   }, []);
+
+  // Load live idle session timeout from System Settings & react to live updates
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    settingsApi
+      .getSystemSettings()
+      .then((res) => {
+        if (!cancelled && res.data) {
+          setIdleTimeoutMinutes(Number(res.data.sessionTimeoutMinutes ?? 30));
+        }
+      })
+      .catch(() => {});
+
+    const handleSettingsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<SystemSettings>).detail;
+      if (detail && detail.sessionTimeoutMinutes !== undefined) {
+        setIdleTimeoutMinutes(Number(detail.sessionTimeoutMinutes));
+        lastActivityRef.current = Date.now();
+      }
+    };
+    window.addEventListener('jonbrix:settings-updated', handleSettingsUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(
+        'jonbrix:settings-updated',
+        handleSettingsUpdated
+      );
+    };
+  }, [user]);
+
+  // Enforce Idle Session Timeout automatically when > 0 minutes
+  useEffect(() => {
+    if (!user || idleTimeoutMinutes <= 0) return;
+
+    lastActivityRef.current = Date.now();
+    idleLogoutTriggeredRef.current = false;
+
+    const markActive = () => {
+      lastActivityRef.current = Date.now();
+    };
+
+    const activityEvents: (keyof WindowEventMap)[] = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+    ];
+    for (const evt of activityEvents) {
+      window.addEventListener(evt, markActive, { passive: true });
+    }
+
+    const timeoutMs = idleTimeoutMinutes * 60_000;
+    const checkIdle = () => {
+      if (idleLogoutTriggeredRef.current) return;
+      if (Date.now() - lastActivityRef.current >= timeoutMs) {
+        idleLogoutTriggeredRef.current = true;
+        toast.info('You were signed out due to inactivity.');
+        void logout('Idle session timeout');
+      }
+    };
+
+    const interval = window.setInterval(checkIdle, 15_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkIdle();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      for (const evt of activityEvents) {
+        window.removeEventListener(evt, markActive);
+      }
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [user, idleTimeoutMinutes, logout]);
 
   return (
     <AuthContext.Provider

@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Eye, EyeOff, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import logoLogin from '../../assets/logo_login.png';
 import { authApi } from '../../config/api/auth.api';
+import { settingsApi } from '../../config/api/settings.api';
 import { useAuth } from '../../hooks/useAuth';
 import { getDefaultLandingRoute } from '../../utils/permissions';
 
@@ -17,8 +18,24 @@ export default function ForceChangePasswordPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [enforceStrongPwd, setEnforceStrongPwd] = useState(true);
 
-  const hasMinLength = newPassword.length >= 8;
+  useEffect(() => {
+    let cancelled = false;
+    settingsApi
+      .getSystemSettings()
+      .then((res) => {
+        if (!cancelled && res.data) {
+          setEnforceStrongPwd(Boolean(res.data.enforceStrongPassword));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const hasMinLength = newPassword.length >= (enforceStrongPwd ? 8 : 6);
   const hasUppercase = /[A-Z]/.test(newPassword);
   const hasLowercase = /[a-z]/.test(newPassword);
   const hasNumber = /\d/.test(newPassword);
@@ -26,25 +43,33 @@ export default function ForceChangePasswordPage() {
   const passwordsMatch =
     confirmPassword.length > 0 && newPassword === confirmPassword;
 
-  const isStrongPassword =
-    hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecial;
+  const isPasswordValid = enforceStrongPwd
+    ? hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecial
+    : hasMinLength;
 
-  const requirements = [
-    { label: 'At least 8 characters', met: hasMinLength },
-    { label: 'Uppercase letter (A-Z)', met: hasUppercase },
-    { label: 'Lowercase letter (a-z)', met: hasLowercase },
-    { label: 'Number (0-9)', met: hasNumber },
-    { label: 'Special character (!@#$...)', met: hasSpecial },
-    { label: 'Passwords match', met: passwordsMatch },
-  ];
+  const requirements = enforceStrongPwd
+    ? [
+        { label: 'At least 8 characters', met: hasMinLength },
+        { label: 'Uppercase letter (A-Z)', met: hasUppercase },
+        { label: 'Lowercase letter (a-z)', met: hasLowercase },
+        { label: 'Number (0-9)', met: hasNumber },
+        { label: 'Special character (!@#$...)', met: hasSpecial },
+        { label: 'Passwords match', met: passwordsMatch },
+      ]
+    : [
+        { label: 'At least 6 characters', met: hasMinLength },
+        { label: 'Passwords match', met: passwordsMatch },
+      ];
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
 
-    if (!isStrongPassword) {
+    if (!isPasswordValid) {
       setError(
-        'Password must be at least 8 characters with uppercase, lowercase, number, and special character.'
+        enforceStrongPwd
+          ? 'Password must be at least 8 characters with uppercase, lowercase, number, and special character.'
+          : 'Password must be at least 6 characters.'
       );
       return;
     }
@@ -225,7 +250,7 @@ export default function ForceChangePasswordPage() {
             </button>
             <button
               type="submit"
-              disabled={submitting || !isStrongPassword || !passwordsMatch}
+              disabled={submitting || !isPasswordValid || !passwordsMatch}
               className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-45 disabled:cursor-not-allowed dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               {submitting ? 'Saving...' : 'Save New Password'}

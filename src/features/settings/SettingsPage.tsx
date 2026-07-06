@@ -165,7 +165,12 @@ export default function SettingsPage() {
   ) => {
     setSaving(true);
     try {
-      await settingsApi.updateSystemSettings(payload);
+      const res = await settingsApi.updateSystemSettings(payload);
+      if (res.data) {
+        window.dispatchEvent(
+          new CustomEvent('jonbrix:settings-updated', { detail: res.data })
+        );
+      }
       toast.success(`${sectionLabel} settings saved.`);
     } catch (err) {
       toast.error(
@@ -489,7 +494,7 @@ export default function SettingsPage() {
                       duration.
                     </p>
                   </div>
-                  <div className="relative w-full shrink-0 sm:w-56">
+                  <div className="relative w-full shrink-0 sm:w-64">
                     <select
                       id="idle-session-timeout"
                       value={sessionTimeout}

@@ -26,6 +26,7 @@ import {
   type MfaSetupResponse,
   type ProfileActivityItem,
 } from '../../config/api/profile.api';
+import { settingsApi } from '../../config/api/settings.api';
 import { useAuth } from '../../hooks/useAuth';
 
 function getInitials(name?: string | null): string {
@@ -97,6 +98,7 @@ export default function ProfilePage() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
+  const [enforceStrongPwd, setEnforceStrongPwd] = useState(true);
 
   // Admin-only 2FA modals
   const [mfaSetupOpen, setMfaSetupOpen] = useState(false);
@@ -137,8 +139,15 @@ export default function ProfilePage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await profileApi.getProfile();
-        if (cancelled || !res.data) return;
+        const [res, settingsRes] = await Promise.all([
+          profileApi.getProfile(),
+          settingsApi.getSystemSettings().catch(() => null),
+        ]);
+        if (cancelled) return;
+        if (settingsRes?.data) {
+          setEnforceStrongPwd(Boolean(settingsRes.data.enforceStrongPassword));
+        }
+        if (!res.data) return;
         const u = res.data.user;
         const nextFullName = u.fullName || u.username || 'User';
         const nextEmail = u.email || '';
@@ -169,14 +178,15 @@ export default function ProfilePage() {
     };
   }, []);
 
-  const hasMinLength = newPwd.length >= 8;
+  const hasMinLength = newPwd.length >= (enforceStrongPwd ? 8 : 6);
   const hasUpper = /[A-Z]/.test(newPwd);
   const hasLower = /[a-z]/.test(newPwd);
   const hasDigit = /\d/.test(newPwd);
   const hasSpecial = /[^A-Za-z0-9]/.test(newPwd);
   const passwordsMatch = confirmPwd.length > 0 && newPwd === confirmPwd;
-  const isStrong =
-    hasMinLength && hasUpper && hasLower && hasDigit && hasSpecial;
+  const isPasswordValid = enforceStrongPwd
+    ? hasMinLength && hasUpper && hasLower && hasDigit && hasSpecial
+    : hasMinLength;
 
   const handleSaveProfile = async (event: FormEvent) => {
     event.preventDefault();
@@ -245,9 +255,11 @@ export default function ProfilePage() {
       setPwdError('Enter your current password.');
       return;
     }
-    if (!isStrong) {
+    if (!isPasswordValid) {
       setPwdError(
-        'Password must be at least 8 characters with uppercase, lowercase, number, and special character.'
+        enforceStrongPwd
+          ? 'Password must be at least 8 characters with uppercase, lowercase, number, and special character.'
+          : 'Password must be at least 6 characters.'
       );
       return;
     }
@@ -759,14 +771,20 @@ export default function ProfilePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-muted/30 p-3 text-xs">
-            {[
-              { ok: hasMinLength, label: '8+ characters' },
-              { ok: hasUpper, label: 'Uppercase (A-Z)' },
-              { ok: hasLower, label: 'Lowercase (a-z)' },
-              { ok: hasDigit, label: 'Number (0-9)' },
-              { ok: hasSpecial, label: 'Special symbol' },
-              { ok: passwordsMatch, label: 'Passwords match' },
-            ].map((rule) => (
+            {(enforceStrongPwd
+              ? [
+                  { ok: hasMinLength, label: '8+ characters' },
+                  { ok: hasUpper, label: 'Uppercase (A-Z)' },
+                  { ok: hasLower, label: 'Lowercase (a-z)' },
+                  { ok: hasDigit, label: 'Number (0-9)' },
+                  { ok: hasSpecial, label: 'Special symbol' },
+                  { ok: passwordsMatch, label: 'Passwords match' },
+                ]
+              : [
+                  { ok: hasMinLength, label: '6+ characters' },
+                  { ok: passwordsMatch, label: 'Passwords match' },
+                ]
+            ).map((rule) => (
               <div
                 key={rule.label}
                 className={`flex items-center gap-1.5 ${
