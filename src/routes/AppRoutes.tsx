@@ -5,6 +5,7 @@ import AuditLogPage from '../features/audit-log/AuditLogPage';
 import ForceChangePasswordPage from '../features/auth/ForceChangePasswordPage';
 import LoginPage from '../features/auth/LoginPage';
 import DashboardPage from '../features/dashboard/DashboardPage';
+import ForecastingPage from '../features/forecasting/ForecastingPage';
 import InventoryPage from '../features/inventory/InventoryPage';
 import MechanicsPage from '../features/mechanics/MechanicsPage';
 import NotificationsPage from '../features/notifications/NotificationsPage';
@@ -120,7 +121,7 @@ function AppRoutes() {
               requiredModule="forecasting"
               requiredAction="view-forecasting"
             >
-              <PagePlaceholder title="Forecasting" />
+              <ForecastingPage />
             </ProtectedRoute>
           }
         />
