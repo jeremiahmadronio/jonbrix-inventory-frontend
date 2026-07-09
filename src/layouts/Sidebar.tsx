@@ -5,8 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
-  Moon,
-  Sun,
   X,
 } from 'lucide-react';
 import logoLogin from '../assets/logo_login.png';
@@ -44,8 +42,6 @@ const MENU_PERMISSION_RULES: Record<
 interface SidebarProps {
   open: boolean;
   onToggle: (open: boolean) => void;
-  isDark: boolean;
-  onToggleTheme: () => void;
   onLogoutClick: () => void;
   brandTitle?: string;
   brandSubtitle?: string;
@@ -55,8 +51,6 @@ interface SidebarProps {
 export function Sidebar({
   open,
   onToggle,
-  isDark,
-  onToggleTheme,
   onLogoutClick,
   brandTitle = 'JONBRIX',
   brandSubtitle = 'Parts & Accessories',
@@ -323,28 +317,9 @@ export function Sidebar({
         <div
           className={cn(
             'border-t border-zinc-200/70 dark:border-zinc-800/80 shrink-0',
-            open ? 'p-3 space-y-1' : 'p-2 space-y-1'
+            open ? 'p-3' : 'p-2'
           )}
         >
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className={cn(
-              'flex items-center rounded-lg transition-colors text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-900 cursor-pointer',
-              open
-                ? 'gap-3 w-full px-3 py-2 text-sm font-medium'
-                : 'justify-center w-10 h-10 mx-auto'
-            )}
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {isDark ? (
-              <Sun className="w-[17px] h-[17px] shrink-0" strokeWidth={1.75} />
-            ) : (
-              <Moon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.75} />
-            )}
-            {open && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
-          </button>
-
           <button
             type="button"
             onClick={onLogoutClick}

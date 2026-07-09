@@ -23,10 +23,22 @@ interface DraftOrderItem {
   unitPrice: string;
 }
 
+export interface CreateOrderInitialDraft {
+  supplierId?: number | null;
+  productId: number;
+  quantity: number;
+  unitPrice: number;
+  purchaseUnit?: string;
+  conversionRate?: number;
+  expectedDelivery?: string;
+  notes?: string;
+}
+
 interface CreateOrderModalProps {
   isOpen: boolean;
   suppliers: SupplierItem[];
   replacementSource?: PurchaseOrderDetails | null;
+  initialDraft?: CreateOrderInitialDraft | null;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -68,23 +80,28 @@ export function CreateOrderModal({
   isOpen,
   suppliers,
   replacementSource,
+  initialDraft,
   onClose,
   onSuccess,
 }: CreateOrderModalProps) {
-  const [supplierId, setSupplierId] = useState(() =>
-    replacementSource ? String(replacementSource.supplierId) : ''
+  const [supplierId, setSupplierId] = useState(() => {
+    if (replacementSource) return String(replacementSource.supplierId);
+    if (initialDraft?.supplierId) return String(initialDraft.supplierId);
+    return '';
+  });
+  const [expectedDelivery, setExpectedDelivery] = useState(
+    () => initialDraft?.expectedDelivery ?? ''
   );
-  const [expectedDelivery, setExpectedDelivery] = useState('');
-  const [notes, setNotes] = useState(() =>
-    replacementSource
-      ? `Replacement for ${replacementSource.orderCode}`
-      : ''
-  );
+  const [notes, setNotes] = useState(() => {
+    if (replacementSource) return `Replacement for ${replacementSource.orderCode}`;
+    if (initialDraft?.notes) return initialDraft.notes;
+    return '';
+  });
   const [supplierProducts, setSupplierProducts] = useState<
     SupplierProductSummary[]
   >([]);
   const [loadingProducts, setLoadingProducts] = useState(() =>
-    Boolean(replacementSource?.supplierId)
+    Boolean(replacementSource?.supplierId || initialDraft?.supplierId)
   );
 
   const [rows, setRows] = useState<DraftOrderItem[]>(() => {
@@ -97,6 +114,18 @@ export function CreateOrderModal({
         conversionRate: String(item.conversionRate),
         unitPrice: String(item.unitPrice),
       }));
+    }
+    if (initialDraft) {
+      return [
+        {
+          key: 1,
+          productId: String(initialDraft.productId),
+          quantity: String(Math.max(1, initialDraft.quantity)),
+          purchaseUnit: initialDraft.purchaseUnit || 'PCS',
+          conversionRate: String(initialDraft.conversionRate || 1),
+          unitPrice: String(initialDraft.unitPrice ?? 0),
+        },
+      ];
     }
     return [createEmptyRow(1)];
   });

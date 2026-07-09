@@ -2,16 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import {
   AlertCircle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Cpu,
+  Banknote,
   Info,
-  Loader2,
-  Minus,
-  PackageCheck,
+  Package,
   Search,
+  SlidersHorizontal,
   Target,
-  TrendingUp,
 } from 'lucide-react';
 import {
   Area,
@@ -26,9 +22,18 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import {
+  KpiCard,
+  KpiRowSkeleton,
+  Skeleton,
+  TablePagination,
+  TableSkeleton,
+  type TableSkeletonColumn,
+} from '../../components/ui';
+import {
   forecastingApi,
   type SalesForecastResponse,
 } from '../../config/api/forecasting.api';
+import { useTheme } from '../../hooks/useTheme';
 
 type ViewDays = 30 | 90 | 180 | 365;
 type ChartMode = 'combined' | 'future';
@@ -38,6 +43,16 @@ const VIEW_DAY_OPTIONS: { value: ViewDays; label: string }[] = [
   { value: 90, label: '90D' },
   { value: 180, label: '180D' },
   { value: 365, label: '1Y' },
+];
+
+const PRODUCT_SKELETON_COLUMNS: TableSkeletonColumn[] = [
+  { header: 'SKU', widthClass: 'w-28' },
+  { header: 'Product', widthClass: 'w-44' },
+  { header: 'Current Stock', align: 'right', widthClass: 'w-20' },
+  { header: '30d Demand', align: 'right', widthClass: 'w-20' },
+  { header: 'Days Left', align: 'right', widthClass: 'w-20' },
+  { header: 'Confidence', align: 'right', widthClass: 'w-20' },
+  { header: 'Reorder By', align: 'right', widthClass: 'w-24' },
 ];
 
 function formatPhp(value: number | null | undefined): string {
@@ -51,8 +66,9 @@ function formatPhp(value: number | null | undefined): string {
 }
 
 function formatCompactPhp(value: number): string {
+  if (value === 0) return '₱0';
   if (value >= 1_000_000) return `₱${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `₱${(value / 1_000).toFixed(0)}k`;
+  if (value >= 1_000) return `₱${Math.round(value / 1_000)}k`;
   return `₱${Math.round(value)}`;
 }
 
@@ -73,9 +89,9 @@ function formatFullDate(iso: string): string {
 }
 
 function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return 'Not trained yet';
+  if (!iso) return 'Not updated yet';
   try {
-    return format(parseISO(iso), 'MMM d, yyyy · h:mm a');
+    return `Updated ${format(parseISO(iso), 'MMM d, h:mm a')}`;
   } catch {
     return iso;
   }
@@ -91,9 +107,6 @@ interface ForecastChartDatum {
   bandBase: number;
   bandSpan: number;
   isFuture: boolean;
-  trend: number | null;
-  weekly: number | null;
-  seasonal: number | null;
 }
 
 function ForecastTooltip({
@@ -107,23 +120,17 @@ function ForecastTooltip({
   const pt = payload[0].payload;
 
   return (
-    <div className="min-w-[210px] rounded-xl border border-border bg-card/95 p-3.5 text-xs shadow-lg backdrop-blur-xs">
-      <div className="mb-2 flex items-center justify-between gap-3 border-b border-border pb-2">
+    <div className="min-w-[200px] rounded-xl border border-border bg-card p-3 text-xs shadow-lg">
+      <div className="mb-2 flex items-center justify-between gap-3 border-b border-border pb-1.5">
         <span className="font-mono font-semibold text-foreground">
           {formatFullDate(pt.date)}
         </span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-            pt.isFuture
-              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-              : 'bg-muted text-muted-foreground'
-          }`}
-        >
-          {pt.isFuture ? 'Forecast' : 'Historical'}
+        <span className="text-[11px] font-medium text-muted-foreground">
+          {pt.isFuture ? 'Forecast' : 'Actual'}
         </span>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         {pt.actual !== null && (
           <div className="flex items-center justify-between gap-4">
             <span className="text-muted-foreground">Actual Sales</span>
@@ -133,23 +140,15 @@ function ForecastTooltip({
           </div>
         )}
         <div className="flex items-center justify-between gap-4">
-          <span className="text-indigo-600 dark:text-indigo-400">
-            Predicted
-          </span>
-          <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+          <span className="text-muted-foreground">Predicted</span>
+          <span className="font-mono font-semibold text-foreground tabular-nums">
             {formatPhp(pt.forecast)}
           </span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">Upper Bound</span>
-          <span className="font-mono text-foreground tabular-nums">
-            {formatPhp(pt.upper)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">Lower Bound</span>
-          <span className="font-mono text-foreground tabular-nums">
-            {formatPhp(pt.lower)}
+          <span className="text-muted-foreground">Range</span>
+          <span className="font-mono text-muted-foreground tabular-nums">
+            {formatCompactPhp(pt.lower)} – {formatCompactPhp(pt.upper)}
           </span>
         </div>
       </div>
@@ -157,9 +156,10 @@ function ForecastTooltip({
   );
 }
 
-const PAGE_SIZE = 10;
-
 export default function ForecastingPage() {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
   const [days, setDays] = useState<ViewDays>(90);
   const [chartMode, setChartMode] = useState<ChartMode>('combined');
   const [data, setData] = useState<SalesForecastResponse | null>(null);
@@ -167,7 +167,8 @@ export default function ForecastingPage() {
   const [retraining, setRetraining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const fetchForecast = useCallback(async (viewDays: ViewDays) => {
     setLoading(true);
@@ -209,7 +210,7 @@ export default function ForecastingPage() {
     };
   }, [days]);
 
-  const handleRetrain = async () => {
+  const handleRefresh = async () => {
     setRetraining(true);
     try {
       const res = await forecastingApi.retrainModels();
@@ -243,9 +244,6 @@ export default function ForecastingPage() {
         bandBase: lower,
         bandSpan: Math.max(0, upper - lower),
         isFuture: pt.event_icon === 'ai_predicted',
-        trend: pt.trend_component,
-        weekly: pt.weekly_component,
-        seasonal: pt.seasonal_component,
       };
     });
     return chartMode === 'future'
@@ -276,47 +274,39 @@ export default function ForecastingPage() {
     );
   }, [data, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
   const paginatedProducts = useMemo(() => {
-    const startIdx = (safePage - 1) * PAGE_SIZE;
-    return filteredProducts.slice(startIdx, startIdx + PAGE_SIZE);
-  }, [filteredProducts, safePage]);
+    const totalPages = Math.max(
+      1,
+      Math.ceil(filteredProducts.length / itemsPerPage)
+    );
+    const safePage = Math.min(currentPage, totalPages);
+    const startIdx = (safePage - 1) * itemsPerPage;
+    return filteredProducts.slice(startIdx, startIdx + itemsPerPage);
+  }, [filteredProducts, currentPage, itemsPerPage]);
 
-  const trendMeta = useMemo(() => {
-    if (data?.trend_direction === 'up') {
-      return {
-        label: 'Upward trend',
-        Icon: ArrowUpRight,
-        cls: 'text-emerald-600 dark:text-emerald-400',
-      };
-    }
-    if (data?.trend_direction === 'down') {
-      return {
-        label: 'Downward trend',
-        Icon: ArrowDownRight,
-        cls: 'text-red-600 dark:text-red-400',
-      };
-    }
-    return {
-      label: 'Stable trend',
-      Icon: Minus,
-      cls: 'text-muted-foreground',
-    };
-  }, [data]);
+  const trendSubtitle =
+    data?.trend_direction === 'up'
+      ? 'Upward trajectory'
+      : data?.trend_direction === 'down'
+        ? 'Downward trajectory'
+        : 'Stable trajectory';
 
-  const TrendIcon = trendMeta.Icon;
+  const primaryStroke = isDark ? '#fafafa' : '#18181b';
+  const forecastStroke = isDark ? '#a1a1aa' : '#52525b';
+  const gridStroke = isDark ? '#27272a' : '#e4e4e7';
+  const axisTickColor = isDark ? '#a1a1aa' : '#71717a';
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-      {/* Top Header & Controls */}
+      {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-foreground">
             Sales Forecasting
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Projected 30-day revenue and product demand based on past sales
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Projected 30-day revenue and product demand based on historical
+            sales
           </p>
         </div>
 
@@ -327,7 +317,7 @@ export default function ForecastingPage() {
                 key={opt.value}
                 type="button"
                 onClick={() => setDays(opt.value)}
-                className={`h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition-colors ${
+                className={`h-8 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors ${
                   days === opt.value
                     ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                     : 'text-muted-foreground hover:text-foreground'
@@ -341,8 +331,8 @@ export default function ForecastingPage() {
           <button
             type="button"
             disabled={retraining || loading}
-            onClick={() => void handleRetrain()}
-            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            onClick={() => void handleRefresh()}
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             {retraining ? 'Updating...' : 'Refresh Forecast'}
           </button>
@@ -367,114 +357,77 @@ export default function ForecastingPage() {
         </div>
       )}
 
-      {/* Fallback Info Banner when < 30 days history */}
+      {/* Baseline Info Notice */}
       {!loading && data && !isProphet && (
-        <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-3.5 text-xs text-muted-foreground">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
           <p>
-            Currently using a{' '}
-            <span className="font-semibold text-foreground">
-              Baseline Average
-            </span>{' '}
-            because fewer than 30 days of sales are recorded.{' '}
-            <span className="font-semibold text-foreground">Prophet</span>{' '}
-            will turn on automatically once 30+ days of sales are recorded, and{' '}
-            <span className="font-semibold text-foreground">
-              Forecast Accuracy
-            </span>{' '}
-            will appear at 90+ days.
+            Using <span className="font-medium text-foreground">Baseline Average</span>{' '}
+            while fewer than 30 days of sales are recorded.{' '}
+            <span className="font-medium text-foreground">Prophet</span>{' '}
+            activates automatically at 30+ days, and{' '}
+            <span className="font-medium text-foreground">Forecast Accuracy</span>{' '}
+            at 90+ days.
           </p>
         </div>
       )}
 
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Projected 30-Day Sales
-            </span>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {loading ? '—' : formatPhp(data?.next_period_forecast)}
-          </p>
-          <p className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${trendMeta.cls}`}>
-            <TrendIcon className="h-3.5 w-3.5" />
-            <span>{loading ? 'Loading...' : trendMeta.label}</span>
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Forecast Accuracy
-            </span>
-            <Target className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {loading
-              ? '—'
-              : data?.forecast_accuracy !== null &&
-                  data?.forecast_accuracy !== undefined
+      {/* Native Jonbrix KPI Row */}
+      {loading ? (
+        <KpiRowSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+            label="Projected 30-Day Sales"
+            value={formatPhp(data?.next_period_forecast)}
+            subtitle={trendSubtitle}
+            icon={<Banknote className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Forecast Accuracy"
+            value={
+              data?.forecast_accuracy !== null &&
+              data?.forecast_accuracy !== undefined
                 ? `${data.forecast_accuracy.toFixed(1)}%`
-                : 'N/A'}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {data?.forecast_accuracy !== null &&
-            data?.forecast_accuracy !== undefined
-              ? 'Tested against last 30 days of sales'
-              : 'Available after 90 days of sales'}
-          </p>
+                : 'N/A'
+            }
+            subtitle={
+              data?.forecast_accuracy !== null &&
+              data?.forecast_accuracy !== undefined
+                ? 'Tested on last 30 days'
+                : 'Available at 90+ days'
+            }
+            icon={<Target className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Forecasting Model"
+            value={isProphet ? 'Prophet' : 'Baseline'}
+            subtitle={formatTimestamp(data?.model_status?.last_trained_at)}
+            icon={<SlidersHorizontal className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Items to Reorder"
+            value={reorderNeededCount}
+            subtitle={`Of ${data?.product_forecasts?.length ?? 0} active products`}
+            icon={<Package className="h-4 w-4" />}
+            tone={reorderNeededCount > 0 ? 'warning' : 'default'}
+          />
         </div>
-
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Forecasting Model
-            </span>
-            <Cpu className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="mt-2 text-lg font-bold tracking-tight text-foreground">
-            {loading ? '—' : isProphet ? 'Prophet' : 'Baseline Average'}
-          </p>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
-            {data?.model_status?.last_trained_at
-              ? `Updated ${formatTimestamp(data.model_status.last_trained_at)}`
-              : 'Not updated yet'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
-              Items to Reorder Soon
-            </span>
-            <PackageCheck className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {loading ? '—' : reorderNeededCount}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Out of {data?.product_forecasts?.length ?? 0} active products
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Main Revenue Forecast Chart */}
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <section className="rounded-xl border border-border bg-card p-5">
         <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
-              Revenue Forecast &amp; Confidence Band
+            <h2 className="text-sm font-semibold text-foreground">
+              Revenue Forecast
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Daily completed revenue compared against predicted trajectory and
-              95% interval
+              Completed daily revenue versus projected 30-day trajectory
             </p>
           </div>
 
-          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 self-start">
+          <div className="inline-flex self-start rounded-lg border border-border bg-muted/40 p-0.5">
             <button
               type="button"
               onClick={() => setChartMode('combined')}
@@ -500,14 +453,12 @@ export default function ForecastingPage() {
           </div>
         </div>
 
-        <div className="mt-5 h-[340px] w-full">
+        <div className="mt-5 h-[320px] w-full">
           {loading ? (
-            <div className="flex h-full items-center justify-center text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
+            <Skeleton className="h-full w-full rounded-lg" />
           ) : chartData.length === 0 ? (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-              No forecast series available yet.
+              No forecast data available yet.
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -518,28 +469,24 @@ export default function ForecastingPage() {
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="currentColor"
-                  className="text-border/70"
+                  stroke={gridStroke}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fill: axisTickColor }}
                   tickLine={false}
                   axisLine={false}
                   minTickGap={24}
-                  className="text-muted-foreground"
                 />
                 <YAxis
                   tickFormatter={formatCompactPhp}
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fill: axisTickColor }}
                   tickLine={false}
                   axisLine={false}
                   width={56}
-                  className="text-muted-foreground"
                 />
                 <Tooltip content={<ForecastTooltip />} />
 
-                {/* Shaded confidence interval: transparent base + stacked span */}
                 <Area
                   type="monotone"
                   dataKey="bandBase"
@@ -553,7 +500,7 @@ export default function ForecastingPage() {
                   dataKey="bandSpan"
                   stackId="confidence"
                   stroke="none"
-                  fill="#6366f1"
+                  fill={isDark ? '#a1a1aa' : '#71717a'}
                   fillOpacity={0.14}
                   isAnimationActive={false}
                 />
@@ -561,13 +508,13 @@ export default function ForecastingPage() {
                 {chartMode === 'combined' && firstFutureLabel && (
                   <ReferenceLine
                     x={firstFutureLabel}
-                    stroke="#6366f1"
+                    stroke={forecastStroke}
                     strokeDasharray="4 4"
                     label={{
                       value: 'Today',
                       position: 'insideTopRight',
                       fontSize: 11,
-                      fill: '#6366f1',
+                      fill: axisTickColor,
                     }}
                   />
                 )}
@@ -576,21 +523,18 @@ export default function ForecastingPage() {
                   <Line
                     type="monotone"
                     dataKey="actual"
-                    name="Actual Sales"
-                    stroke="#18181b"
+                    stroke={primaryStroke}
                     strokeWidth={2}
                     dot={false}
                     connectNulls
-                    className="dark:stroke-zinc-100"
                   />
                 )}
 
                 <Line
                   type="monotone"
                   dataKey="forecast"
-                  name="Predicted Revenue"
-                  stroke="#6366f1"
-                  strokeWidth={2.25}
+                  stroke={forecastStroke}
+                  strokeWidth={2}
                   strokeDasharray={chartMode === 'combined' ? '5 4' : undefined}
                   dot={false}
                 />
@@ -599,34 +543,33 @@ export default function ForecastingPage() {
           )}
         </div>
 
-        {/* Clean Chart Legend */}
         <div className="mt-3 flex flex-wrap items-center gap-5 border-t border-border pt-3 text-xs text-muted-foreground">
           {chartMode === 'combined' && (
             <span className="inline-flex items-center gap-2">
               <span className="h-0.5 w-4 rounded-full bg-zinc-900 dark:bg-zinc-100" />
-              <span>Actual Completed Sales</span>
+              <span>Actual Sales</span>
             </span>
           )}
           <span className="inline-flex items-center gap-2">
-            <span className="h-0.5 w-4 rounded-full bg-indigo-500" />
+            <span className="h-0.5 w-4 rounded-full bg-zinc-500 dark:bg-zinc-400" />
             <span>Predicted Revenue</span>
           </span>
           <span className="inline-flex items-center gap-2">
-            <span className="h-3 w-4 rounded-xs bg-indigo-500/20" />
-            <span>Confidence Range (Lower – Upper)</span>
+            <span className="h-3 w-4 rounded-xs bg-zinc-500/15 dark:bg-zinc-400/20" />
+            <span>Confidence Range</span>
           </span>
         </div>
       </section>
 
       {/* Product Demand Forecast Table */}
-      <section className="rounded-xl border border-border bg-card">
-        <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
-              Product 30-Day Demand Forecast
+            <h2 className="text-sm font-semibold text-foreground">
+              Product 30-Day Demand
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Top physical products ranked by projected 30-day unit demand
+              Active physical products ranked by projected 30-day unit demand
             </p>
           </div>
 
@@ -637,67 +580,59 @@ export default function ForecastingPage() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setPage(1);
+                setCurrentPage(1);
               }}
               placeholder="Search product or SKU..."
-              className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs text-foreground outline-none focus:border-zinc-400 dark:focus:border-zinc-500"
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-3 text-xs text-foreground outline-none transition-colors focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:focus:border-zinc-600"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="px-5 py-3">SKU</th>
-                <th className="px-5 py-3">Product</th>
-                <th className="px-5 py-3 text-right">Current Stock</th>
-                <th className="px-5 py-3 text-right">30d Demand</th>
-                <th className="px-5 py-3 text-right">Days Left</th>
-                <th className="px-5 py-3 text-right">Confidence</th>
-                <th className="px-5 py-3 text-right">Reorder By</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-10 text-center text-xs text-muted-foreground"
-                  >
-                    Loading product demand forecasts...
-                  </td>
+        {loading ? (
+          <TableSkeleton columns={PRODUCT_SKELETON_COLUMNS} rows={5} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-5 py-3">SKU</th>
+                  <th className="px-5 py-3">Product</th>
+                  <th className="px-5 py-3 text-right">Current Stock</th>
+                  <th className="px-5 py-3 text-right">30d Demand</th>
+                  <th className="px-5 py-3 text-right">Days Left</th>
+                  <th className="px-5 py-3 text-right">Confidence</th>
+                  <th className="px-5 py-3 text-right">Reorder By</th>
                 </tr>
-              ) : filteredProducts.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-10 text-center text-xs text-muted-foreground"
-                  >
-                    No products with historical sales found yet.
-                  </td>
-                </tr>
-              ) : (
-                paginatedProducts.map((item) => {
-                  const needsReorder = Boolean(item.reorder_by);
-                  return (
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {paginatedProducts.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="py-10 text-center text-xs text-muted-foreground"
+                    >
+                      No products with historical sales found yet.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedProducts.map((item) => (
                     <tr
                       key={item.product_id}
                       className="transition-colors hover:bg-muted/30"
                     >
-                      <td className="px-5 py-3 font-mono text-xs font-medium text-foreground tabular-nums">
+                      <td className="px-5 py-3.5 font-mono text-sm font-medium text-foreground tabular-nums">
                         {item.sku || '—'}
                       </td>
-                      <td className="px-5 py-3 font-medium text-foreground">
+                      <td className="px-5 py-3.5 text-sm font-medium text-foreground">
                         {item.product_name}
                       </td>
-                      <td className="px-5 py-3 text-right font-mono text-xs text-foreground tabular-nums">
+                      <td className="px-5 py-3.5 text-right text-sm text-foreground tabular-nums">
                         {item.current_stock}
                       </td>
-                      <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-foreground tabular-nums">
+                      <td className="px-5 py-3.5 text-right text-sm font-semibold text-foreground tabular-nums">
                         {item.predicted_demand_30d.toFixed(1)}
                       </td>
-                      <td className="px-5 py-3 text-right font-mono text-xs tabular-nums">
+                      <td className="px-5 py-3.5 text-right text-sm tabular-nums">
                         {item.days_to_stockout !== null ? (
                           <span
                             className={
@@ -714,12 +649,12 @@ export default function ForecastingPage() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-5 py-3 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                      <td className="px-5 py-3.5 text-right text-sm text-muted-foreground tabular-nums">
                         {Math.round(item.confidence * 100)}%
                       </td>
-                      <td className="px-5 py-3 text-right text-xs">
-                        {needsReorder && item.reorder_by ? (
-                          <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300">
+                      <td className="px-5 py-3.5 text-right text-sm">
+                        {item.reorder_by ? (
+                          <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
                             {formatShortDate(item.reorder_by)}
                           </span>
                         ) : (
@@ -729,45 +664,23 @@ export default function ForecastingPage() {
                         )}
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {!loading && filteredProducts.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Showing {(safePage - 1) * PAGE_SIZE + 1}–
-              {Math.min(safePage * PAGE_SIZE, filteredProducts.length)} of{' '}
-              {filteredProducts.length} products
-            </span>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-8 cursor-pointer rounded-lg border border-border px-3 font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <span className="px-2 font-mono tabular-nums">
-                  {safePage} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="h-8 cursor-pointer rounded-lg border border-border px-3 font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            )}
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         )}
+
+        <TablePagination
+          itemCount={filteredProducts.length}
+          currentPage={currentPage}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          onItemsPerPageChange={(size) => {
+            setItemsPerPage(size);
+            setCurrentPage(1);
+          }}
+        />
       </section>
     </div>
   );

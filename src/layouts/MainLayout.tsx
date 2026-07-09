@@ -103,8 +103,6 @@ export function MainLayout() {
       <Sidebar
         open={sidebarOpen}
         onToggle={setSidebarOpen}
-        isDark={isDark}
-        onToggleTheme={toggleTheme}
         onLogoutClick={() => setShowLogoutModal(true)}
       />
 

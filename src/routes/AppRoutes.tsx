@@ -1,11 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { PagePlaceholder } from '../components/ui';
 import ArchivePage from '../features/archive/ArchivePage';
 import AuditLogPage from '../features/audit-log/AuditLogPage';
 import ForceChangePasswordPage from '../features/auth/ForceChangePasswordPage';
 import LoginPage from '../features/auth/LoginPage';
 import DashboardPage from '../features/dashboard/DashboardPage';
 import ForecastingPage from '../features/forecasting/ForecastingPage';
+import StockPredictionPage from '../features/forecasting/StockPredictionPage';
 import InventoryPage from '../features/inventory/InventoryPage';
 import MechanicsPage from '../features/mechanics/MechanicsPage';
 import NotificationsPage from '../features/notifications/NotificationsPage';
@@ -132,7 +132,7 @@ function AppRoutes() {
               requiredModule="forecasting"
               requiredAction="view-stock-prediction"
             >
-              <PagePlaceholder title="Stock Prediction" />
+              <StockPredictionPage />
             </ProtectedRoute>
           }
         />
