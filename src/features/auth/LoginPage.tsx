@@ -1,26 +1,23 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import loginBgDesktop from '../../assets/login_bg.webp';
-import loginBgMobile from '../../assets/login_bg_mobile.webp';
-import logoLogin from '../../assets/logo_login.png';
-import { ApiClientError } from '../../config/api/client';
-import { useAuth } from '../../hooks/useAuth';
-import { getDefaultLandingRoute } from '../../utils/permissions';
-import {
-  ForgotPasswordForm,
-  type ForgotPasswordValues,
-} from './components/ForgotPasswordForm';
-import { LoginForm, type LoginFormValues } from './components/LoginForm';
+import { useState, type FormEvent } from "react";
+import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import loginBgDesktop from "../../assets/login_bg.webp";
+import loginBgMobile from "../../assets/login_bg_mobile.webp";
+import logoLogin from "../../assets/logo_login.png";
+import { ApiClientError } from "../../config/api/client";
+import { useAuth } from "../../hooks/useAuth";
+import { getDefaultLandingRoute } from "../../utils/permissions";
+import { ForgotPasswordForm } from "./components/ForgotPasswordForm";
+import { LoginForm, type LoginFormValues } from "./components/LoginForm";
 
-type AuthView = 'login' | 'forgot-password' | 'totp';
+type AuthView = "login" | "forgot-password" | "totp";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated, login } = useAuth();
-  const [view, setView] = useState<AuthView>('login');
+  const { user, isAuthenticated, isLoading, login } = useAuth();
+  const [view, setView] = useState<AuthView>("login");
   const [error, setError] = useState<string | null>(null);
   const [hasSessionConflict, setHasSessionConflict] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -29,7 +26,17 @@ export function LoginPage() {
     password: string;
     forceDisconnect: boolean;
   } | null>(null);
-  const [totpCode, setTotpCode] = useState('');
+  const [totpCode, setTotpCode] = useState("");
+
+  // Wait for any stored token to be verified before redirecting, so a stale
+  // token cannot silently skip the login form.
+  if (isLoading) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-white md:bg-zinc-950">
+        <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
+      </main>
+    );
+  }
 
   if (isAuthenticated) {
     if (user?.mustChangePassword) {
@@ -44,13 +51,13 @@ export function LoginPage() {
   const executeLogin = async (
     { username, password }: LoginFormValues,
     forceDisconnect = false,
-    code?: string
+    code?: string,
   ) => {
     setError(null);
     setHasSessionConflict(false);
 
     if (!username || !password) {
-      setError('Enter your username or employee code and password.');
+      setError("Enter your username or employee code and password.");
       return;
     }
 
@@ -65,23 +72,25 @@ export function LoginPage() {
 
       if (result.requiresTotp) {
         setPendingCreds({ username, password, forceDisconnect });
-        setTotpCode('');
-        setView('totp');
+        setTotpCode("");
+        setView("totp");
         return;
       }
 
       if (!result.user) {
-        setError('Invalid login response from server.');
+        setError("Invalid login response from server.");
         return;
       }
 
       if (result.mustChangePassword || result.user.mustChangePassword) {
-        toast.info('Please set a new password to finish signing in.');
-        navigate('/change-password', { replace: true });
+        toast.info("Please set a new password to finish signing in.");
+        navigate("/change-password", { replace: true });
         return;
       }
 
-      toast.success(`Welcome back, ${result.user.fullName || result.user.username}!`);
+      toast.success(
+        `Welcome back, ${result.user.fullName || result.user.username}!`,
+      );
       const fallbackPath = getDefaultLandingRoute(result.user);
       const redirectTo =
         (location.state as { from?: string } | null)?.from || fallbackPath;
@@ -90,7 +99,7 @@ export function LoginPage() {
       if (err instanceof ApiClientError && err.status === 409) {
         setHasSessionConflict(true);
       }
-      setError(err instanceof Error ? err.message : 'Login failed.');
+      setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
       setLoading(false);
     }
@@ -99,47 +108,19 @@ export function LoginPage() {
   const handleVerifyTotp = async (event: FormEvent) => {
     event.preventDefault();
     if (!pendingCreds) {
-      setView('login');
+      setView("login");
       return;
     }
-    const cleanCode = totpCode.replace(/\s+/g, '');
+    const cleanCode = totpCode.replace(/\s+/g, "");
     if (!/^\d{6}$/.test(cleanCode)) {
-      setError('Enter the 6-digit code from your authenticator app.');
+      setError("Enter the 6-digit code from your authenticator app.");
       return;
     }
     await executeLogin(
       { username: pendingCreds.username, password: pendingCreds.password },
       pendingCreds.forceDisconnect,
-      cleanCode
+      cleanCode,
     );
-  };
-
-  const handleForgotPassword = async ({
-    username,
-    email,
-  }: ForgotPasswordValues) => {
-    setError(null);
-
-    if (!username || !email) {
-      setError('Enter your username and registered email.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // TODO: Connect to backend forgot-password endpoint when implemented
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      toast.info(
-        'Password reset endpoint is not yet enabled on the backend. Contact your administrator.'
-      );
-      setView('login');
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to initiate reset.'
-      );
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -203,7 +184,7 @@ export function LoginPage() {
 
         {/* Right Panel: Form Content */}
         <div className="mx-auto w-full max-w-[380px] md:max-w-none md:col-span-7 md:p-10 lg:p-12 flex flex-col justify-center md:min-h-[500px] bg-white">
-          {view === 'login' ? (
+          {view === "login" ? (
             <LoginForm
               onSubmit={(values) => executeLogin(values, false)}
               onForceDisconnect={(values) => executeLogin(values, true)}
@@ -211,12 +192,12 @@ export function LoginPage() {
               onForgotPassword={() => {
                 setError(null);
                 setHasSessionConflict(false);
-                setView('forgot-password');
+                setView("forgot-password");
               }}
               error={error}
               loading={loading}
             />
-          ) : view === 'totp' ? (
+          ) : view === "totp" ? (
             <form onSubmit={handleVerifyTotp} className="space-y-5">
               <div>
                 <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-900">
@@ -248,7 +229,7 @@ export function LoginPage() {
                   autoFocus
                   value={totpCode}
                   onChange={(e) =>
-                    setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
                   placeholder="000000"
                   className="h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-center font-mono text-2xl font-semibold tracking-[0.4em] text-zinc-950 outline-none focus:border-zinc-900"
@@ -269,8 +250,8 @@ export function LoginPage() {
                 onClick={() => {
                   setError(null);
                   setPendingCreds(null);
-                  setTotpCode('');
-                  setView('login');
+                  setTotpCode("");
+                  setView("login");
                 }}
                 className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900"
               >
@@ -280,14 +261,11 @@ export function LoginPage() {
             </form>
           ) : (
             <ForgotPasswordForm
-              onSubmit={handleForgotPassword}
               onBack={() => {
                 setError(null);
                 setHasSessionConflict(false);
-                setView('login');
+                setView("login");
               }}
-              error={error}
-              loading={loading}
             />
           )}
         </div>

@@ -1,5 +1,5 @@
-import { STORAGE_KEYS } from '../constants';
-import { apiClient } from './client';
+import { STORAGE_KEYS } from "../constants";
+import { apiClient } from "./client";
 
 export interface AuthUser {
   userId: number;
@@ -18,6 +18,28 @@ export interface AuthUser {
 
 export interface ChangePasswordPayload {
   currentPassword?: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ForgotPasswordPayload {
+  username: string;
+  email: string;
+}
+
+export interface VerifyResetCodePayload {
+  username: string;
+  email: string;
+  code: string;
+}
+
+export interface VerifyResetCodeResult {
+  resetToken: string;
+  expiresInMinutes: number;
+}
+
+export interface ResetPasswordPayload {
+  resetToken: string;
   newPassword: string;
   confirmPassword: string;
 }
@@ -48,31 +70,40 @@ export function getDeviceId(): string {
     }
     return id;
   } catch {
-    return 'unknown_device';
+    return "unknown_device";
   }
 }
 
-const AUTH_ENDPOINT = '/auth';
+const AUTH_ENDPOINT = "/auth";
 
 /** Authentication & active session endpoints backed by /api/auth. */
 export const authApi = {
   login: (payload: LoginPayload) =>
     apiClient.post<LoginResponse>(`${AUTH_ENDPOINT}/login`, payload, {
       headers: {
-        'X-Device-Id': getDeviceId(),
+        "X-Device-Id": getDeviceId(),
       },
     }),
 
   me: () => apiClient.get<AuthUser>(`${AUTH_ENDPOINT}/me`),
 
   logout: (reason?: string) =>
-    apiClient.post<void>(
-      `${AUTH_ENDPOINT}/logout`,
-      reason ? { reason } : {}
-    ),
+    apiClient.post<void>(`${AUTH_ENDPOINT}/logout`, reason ? { reason } : {}),
 
   heartbeat: () => apiClient.post<void>(`${AUTH_ENDPOINT}/heartbeat`),
 
   changePassword: (payload: ChangePasswordPayload) =>
     apiClient.post<AuthUser>(`${AUTH_ENDPOINT}/change-password`, payload),
+
+  forgotPassword: (payload: ForgotPasswordPayload) =>
+    apiClient.post<void>(`${AUTH_ENDPOINT}/forgot-password`, payload),
+
+  verifyResetCode: (payload: VerifyResetCodePayload) =>
+    apiClient.post<VerifyResetCodeResult>(
+      `${AUTH_ENDPOINT}/verify-reset-code`,
+      payload,
+    ),
+
+  resetPassword: (payload: ResetPasswordPayload) =>
+    apiClient.post<void>(`${AUTH_ENDPOINT}/reset-password`, payload),
 };

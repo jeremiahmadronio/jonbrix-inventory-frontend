@@ -1,5 +1,5 @@
-import { API_BASE_URL, STORAGE_KEYS } from '../constants';
-import { ApiClientError } from './client';
+import { API_BASE_URL, STORAGE_KEYS } from "../constants";
+import { ApiClientError } from "./client";
 
 export interface AnalyticsModelStatus {
   model_key: string;
@@ -41,7 +41,7 @@ export interface ProductForecastItem {
 export interface SalesForecastResponse {
   next_period_forecast: number | null;
   forecast_accuracy: number | null;
-  trend_direction: 'up' | 'down' | 'flat' | string;
+  trend_direction: "up" | "down" | "flat" | string;
   series: ForecastSeriesPoint[];
   product_forecasts: ProductForecastItem[];
   model_status: AnalyticsModelStatus | null;
@@ -76,7 +76,7 @@ export interface StockHorizonPrediction {
   stock_14d: number;
   stock_30d: number;
   recommended_order: number;
-  urgency: 'High' | 'Medium' | 'Low';
+  urgency: "High" | "Medium" | "Low";
   unit_price: number;
   reorder_level: number;
 }
@@ -105,11 +105,11 @@ export interface AnalyticsRetrainResponse {
 
 async function requestForecastJson<T>(
   endpoint: string,
-  method: 'GET' | 'POST' = 'GET'
+  method: "GET" | "POST" = "GET",
 ): Promise<T> {
   const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
   const headers: Record<string, string> = {
-    Accept: 'application/json',
+    Accept: "application/json",
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -123,7 +123,7 @@ async function requestForecastJson<T>(
     });
   } catch {
     throw new Error(
-      'Unable to connect to the backend. Make sure Spring Boot is running.'
+      "Unable to connect to the backend. Make sure Spring Boot is running.",
     );
   }
 
@@ -131,39 +131,67 @@ async function requestForecastJson<T>(
   if (!response.ok) {
     throw new ApiClientError(
       body?.message || body?.detail || `Request failed (${response.status})`,
-      response.status
+      response.status,
     );
   }
 
   // Support both direct proxied JSON and wrapped ApiResponse<T>
-  if (body && typeof body === 'object' && 'data' in body && 'success' in body) {
+  if (body && typeof body === "object" && "data" in body && "success" in body) {
     return body.data as T;
   }
   return body as T;
 }
 
-export const forecastingApi = {
-  getSalesForecast: (days = 90, useCache = true) =>
-    requestForecastJson<SalesForecastResponse>(
-      `/forecasting/sales?days=${days}&use_cache=${useCache}`,
-      'GET'
-    ),
+// Module-level response cache so navigating away and back shows the last data
+// instantly while a background refresh runs. This app has no React Query/SWR,
+// so we keep a lightweight in-memory store keyed by view range.
+const salesForecastCache = new Map<number, SalesForecastResponse>();
+let stockPredictionCache: StockPredictionResponse | null = null;
 
-  getStockPrediction: (useCache = true) =>
-    requestForecastJson<StockPredictionResponse>(
+export function getCachedSalesForecast(
+  days: number,
+): SalesForecastResponse | null {
+  return salesForecastCache.get(days) ?? null;
+}
+
+export function getCachedStockPrediction(): StockPredictionResponse | null {
+  return stockPredictionCache;
+}
+
+/** Clears all in-memory forecast caches so the next user never sees stale data. */
+export function clearForecastingCaches(): void {
+  salesForecastCache.clear();
+  stockPredictionCache = null;
+}
+
+export const forecastingApi = {
+  getSalesForecast: async (days = 90, useCache = true) => {
+    const res = await requestForecastJson<SalesForecastResponse>(
+      `/forecasting/sales?days=${days}&use_cache=${useCache}`,
+      "GET",
+    );
+    salesForecastCache.set(days, res);
+    return res;
+  },
+
+  getStockPrediction: async (useCache = true) => {
+    const res = await requestForecastJson<StockPredictionResponse>(
       `/forecasting/stock-prediction?use_cache=${useCache}`,
-      'GET'
-    ),
+      "GET",
+    );
+    stockPredictionCache = res;
+    return res;
+  },
 
   retrainModels: () =>
     requestForecastJson<AnalyticsRetrainResponse>(
-      '/forecasting/retrain',
-      'POST'
+      "/forecasting/retrain",
+      "POST",
     ),
 
   clearCache: () =>
     requestForecastJson<{ ok: boolean; message: string }>(
-      '/forecasting/clear-cache',
-      'POST'
+      "/forecasting/clear-cache",
+      "POST",
     ),
 };

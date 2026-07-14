@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { addDays, format } from 'date-fns';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { addDays, format } from "date-fns";
 import {
   AlertCircle,
   AlertTriangle,
@@ -8,7 +8,7 @@ import {
   Clock,
   Package,
   Search,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -17,8 +17,8 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts';
-import { toast } from 'sonner';
+} from "recharts";
+import { toast } from "sonner";
 import {
   KpiCard,
   KpiRowSkeleton,
@@ -26,42 +26,40 @@ import {
   TablePagination,
   TableSkeleton,
   type TableSkeletonColumn,
-} from '../../components/ui';
+} from "../../components/ui";
 import {
   forecastingApi,
+  getCachedStockPrediction,
   type StockHorizonPrediction,
   type StockPredictionResponse,
-} from '../../config/api/forecasting.api';
-import {
-  supplierApi,
-  type SupplierItem,
-} from '../../config/api/supplier.api';
-import { usePermissions } from '../../hooks/usePermissions';
-import { useTheme } from '../../hooks/useTheme';
+} from "../../config/api/forecasting.api";
+import { supplierApi, type SupplierItem } from "../../config/api/supplier.api";
+import { usePermissions } from "../../hooks/usePermissions";
+import { useTheme } from "../../hooks/useTheme";
 import {
   CreateOrderModal,
   type CreateOrderInitialDraft,
-} from '../orders/components/CreateOrderModal';
+} from "../orders/components/CreateOrderModal";
 
-type UrgencyFilter = 'All' | 'High' | 'Medium' | 'Low';
+type UrgencyFilter = "All" | "High" | "Medium" | "Low";
 
 const HORIZON_SKELETON_COLUMNS: TableSkeletonColumn[] = [
-  { header: 'SKU', widthClass: 'w-28' },
-  { header: 'Product', widthClass: 'w-40' },
-  { header: 'Supplier', widthClass: 'w-28' },
-  { header: 'Stock', align: 'right', widthClass: 'w-20' },
-  { header: 'Urgency', align: 'center', widthClass: 'w-20' },
-  { header: 'Suggested Order', align: 'right', widthClass: 'w-24' },
+  { header: "SKU", widthClass: "w-28" },
+  { header: "Product", widthClass: "w-40" },
+  { header: "Supplier", widthClass: "w-28" },
+  { header: "Stock", align: "right", widthClass: "w-20" },
+  { header: "Urgency", align: "center", widthClass: "w-20" },
+  { header: "Suggested Order", align: "right", widthClass: "w-24" },
 ];
 
-function urgencyBadgeClass(urgency: 'High' | 'Medium' | 'Low'): string {
-  if (urgency === 'High') {
-    return 'border-red-200/80 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400';
+function urgencyBadgeClass(urgency: "High" | "Medium" | "Low"): string {
+  if (urgency === "High") {
+    return "border-red-200/80 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400";
   }
-  if (urgency === 'Medium') {
-    return 'border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400';
+  if (urgency === "Medium") {
+    return "border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400";
   }
-  return 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400';
+  return "border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400";
 }
 
 interface RunwayBarDatum {
@@ -112,24 +110,28 @@ function RunwayTooltip({
 
 export default function StockPredictionPage() {
   const { theme } = useTheme();
-  const isDark = theme === 'dark';
+  const isDark = theme === "dark";
   const { can } = usePermissions();
-  const canCreateOrder = can('orders', 'create');
+  const canCreateOrder = can("orders", "create");
 
-  const [data, setData] = useState<StockPredictionResponse | null>(null);
+  const [data, setData] = useState<StockPredictionResponse | null>(() =>
+    getCachedStockPrediction(),
+  );
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(
+    () => getCachedStockPrediction() === null,
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
-  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>('All');
+  const [search, setSearch] = useState("");
+  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Native Orders CreateOrderModal draft state
   const [orderDraft, setOrderDraft] = useState<CreateOrderInitialDraft | null>(
-    null
+    null,
   );
 
   const loadPrediction = useCallback(async (useCache = true) => {
@@ -140,7 +142,7 @@ export default function StockPredictionPage() {
       setData(res);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to load stock prediction.'
+        err instanceof Error ? err.message : "Failed to load stock prediction.",
       );
     } finally {
       setLoading(false);
@@ -149,9 +151,16 @@ export default function StockPredictionPage() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    // Show the last data immediately on return, then refresh in the background.
+    const cached = getCachedStockPrediction();
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
       setLoading(true);
-      setError(null);
+    }
+    setError(null);
+    (async () => {
       try {
         const [res, supRes] = await Promise.all([
           forecastingApi.getStockPrediction(true),
@@ -162,11 +171,11 @@ export default function StockPredictionPage() {
           if (supRes?.data) setSuppliers(supRes.data);
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !cached) {
           setError(
             err instanceof Error
               ? err.message
-              : 'Failed to load stock prediction.'
+              : "Failed to load stock prediction.",
           );
         }
       } finally {
@@ -183,14 +192,14 @@ export default function StockPredictionPage() {
     try {
       const res = await forecastingApi.retrainModels();
       if (res.ok) {
-        toast.success('Stock predictions updated with the latest data.');
+        toast.success("Stock predictions updated with the latest data.");
         await loadPrediction(true);
       } else {
-        toast.error(res.message || 'Unable to refresh predictions.');
+        toast.error(res.message || "Unable to refresh predictions.");
       }
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : 'Failed to refresh predictions.'
+        err instanceof Error ? err.message : "Failed to refresh predictions.",
       );
     } finally {
       setRefreshing(false);
@@ -211,10 +220,10 @@ export default function StockPredictionPage() {
       productId: item.product_id,
       quantity: Math.max(1, item.recommended_order || item.reorder_level),
       unitPrice: item.unit_price || 0,
-      purchaseUnit: 'PCS',
+      purchaseUnit: "PCS",
       conversionRate: 1,
-      expectedDelivery: format(addDays(new Date(), 3), 'yyyy-MM-dd'),
-      notes: 'Created from Stock Prediction recommendation',
+      expectedDelivery: format(addDays(new Date(), 3), "yyyy-MM-dd"),
+      notes: "Created from Stock Prediction recommendation",
     });
   };
 
@@ -224,7 +233,7 @@ export default function StockPredictionPage() {
     () =>
       (data?.risk_analysis ?? []).filter((p) => p.days_to_stockout !== null)
         .length,
-    [data]
+    [data],
   );
 
   const runwayChartData = useMemo<RunwayBarDatum[]>(() => {
@@ -253,7 +262,7 @@ export default function StockPredictionPage() {
 
     return list
       .filter((item) => {
-        if (urgencyFilter !== 'All' && item.urgency !== urgencyFilter) {
+        if (urgencyFilter !== "All" && item.urgency !== urgencyFilter) {
           return false;
         }
         if (q) {
@@ -274,7 +283,7 @@ export default function StockPredictionPage() {
   const paginatedItems = useMemo(() => {
     const totalPages = Math.max(
       1,
-      Math.ceil(filteredItems.length / itemsPerPage)
+      Math.ceil(filteredItems.length / itemsPerPage),
     );
     const safePage = Math.min(currentPage, totalPages);
     const startIdx = (safePage - 1) * itemsPerPage;
@@ -283,12 +292,12 @@ export default function StockPredictionPage() {
 
   const criticalItems = useMemo(
     () => (data?.critical_items ?? []).slice(0, 6),
-    [data]
+    [data],
   );
 
-  const barFill = isDark ? '#3b82f6' : '#2563eb';
-  const gridStroke = isDark ? '#27272a' : '#e4e4e7';
-  const axisTickColor = isDark ? '#a1a1aa' : '#71717a';
+  const barFill = isDark ? "#3b82f6" : "#2563eb";
+  const gridStroke = isDark ? "#27272a" : "#e4e4e7";
+  const axisTickColor = isDark ? "#a1a1aa" : "#71717a";
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
@@ -310,7 +319,7 @@ export default function StockPredictionPage() {
           onClick={() => void handleRefresh()}
           className="inline-flex h-9 cursor-pointer items-center justify-center self-start rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 sm:self-auto"
         >
-          {refreshing ? 'Updating...' : 'Refresh Prediction'}
+          {refreshing ? "Updating..." : "Refresh Prediction"}
         </button>
       </div>
 
@@ -342,10 +351,10 @@ export default function StockPredictionPage() {
             value={stats?.high_risk ?? 0}
             subtitle="Out of stock or under 7 days"
             icon={<AlertTriangle className="h-4 w-4" />}
-            tone={(stats?.high_risk ?? 0) > 0 ? 'danger' : 'default'}
-            active={urgencyFilter === 'High'}
+            tone={(stats?.high_risk ?? 0) > 0 ? "danger" : "default"}
+            active={urgencyFilter === "High"}
             onClick={() => {
-              setUrgencyFilter((prev) => (prev === 'High' ? 'All' : 'High'));
+              setUrgencyFilter((prev) => (prev === "High" ? "All" : "High"));
               setCurrentPage(1);
             }}
           />
@@ -354,11 +363,11 @@ export default function StockPredictionPage() {
             value={stats?.medium_risk ?? 0}
             subtitle="Low stock or 7–14 days left"
             icon={<Package className="h-4 w-4" />}
-            tone={(stats?.medium_risk ?? 0) > 0 ? 'warning' : 'default'}
-            active={urgencyFilter === 'Medium'}
+            tone={(stats?.medium_risk ?? 0) > 0 ? "warning" : "default"}
+            active={urgencyFilter === "Medium"}
             onClick={() => {
               setUrgencyFilter((prev) =>
-                prev === 'Medium' ? 'All' : 'Medium'
+                prev === "Medium" ? "All" : "Medium",
               );
               setCurrentPage(1);
             }}
@@ -369,9 +378,9 @@ export default function StockPredictionPage() {
             subtitle="Covered for 14+ days"
             icon={<CheckCircle2 className="h-4 w-4" />}
             tone="success"
-            active={urgencyFilter === 'Low'}
+            active={urgencyFilter === "Low"}
             onClick={() => {
-              setUrgencyFilter((prev) => (prev === 'Low' ? 'All' : 'Low'));
+              setUrgencyFilter((prev) => (prev === "Low" ? "All" : "Low"));
               setCurrentPage(1);
             }}
           />
@@ -379,9 +388,9 @@ export default function StockPredictionPage() {
             label="Avg. Stock Runway"
             value={
               stats?.avg_days_to_stockout !== null &&
-                stats?.avg_days_to_stockout !== undefined
+              stats?.avg_days_to_stockout !== undefined
                 ? `${stats.avg_days_to_stockout.toFixed(1)}d`
-                : 'N/A'
+                : "N/A"
             }
             subtitle="Weighted days on hand"
             icon={<Clock className="h-4 w-4" />}
@@ -491,7 +500,7 @@ export default function StockPredictionPage() {
                     </p>
                     <p className="mt-0.5 text-xs font-medium text-red-600 dark:text-red-400 tabular-nums">
                       {item.days_to_stockout <= 0
-                        ? 'Out of stock'
+                        ? "Out of stock"
                         : `${item.days_to_stockout.toFixed(1)} days remaining`}
                     </p>
                   </div>
@@ -520,7 +529,7 @@ export default function StockPredictionPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
-              {(['All', 'High', 'Medium', 'Low'] as UrgencyFilter[]).map(
+              {(["All", "High", "Medium", "Low"] as UrgencyFilter[]).map(
                 (level) => (
                   <button
                     key={level}
@@ -529,14 +538,15 @@ export default function StockPredictionPage() {
                       setUrgencyFilter(level);
                       setCurrentPage(1);
                     }}
-                    className={`h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${urgencyFilter === level
-                      ? 'bg-card text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                      }`}
+                    className={`h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${
+                      urgencyFilter === level
+                        ? "bg-card text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
                   >
                     {level}
                   </button>
-                )
+                ),
               )}
             </div>
 
@@ -591,7 +601,7 @@ export default function StockPredictionPage() {
                       className="transition-colors hover:bg-muted/30"
                     >
                       <td className="px-5 py-3.5 font-mono text-sm font-medium text-foreground tabular-nums">
-                        {item.sku || '—'}
+                        {item.sku || "—"}
                       </td>
                       <td className="px-5 py-3.5 text-sm font-medium text-foreground">
                         {item.product_name}
@@ -612,7 +622,7 @@ export default function StockPredictionPage() {
                       <td className="px-5 py-3.5 text-center">
                         <span
                           className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${urgencyBadgeClass(
-                            item.urgency
+                            item.urgency,
                           )}`}
                         >
                           {item.urgency}
@@ -621,7 +631,7 @@ export default function StockPredictionPage() {
                       <td className="px-5 py-3.5 text-right text-sm font-semibold text-foreground tabular-nums">
                         {item.recommended_order > 0
                           ? `${item.recommended_order} pcs`
-                          : '—'}
+                          : "—"}
                       </td>
                       {canCreateOrder && (
                         <td className="px-5 py-3.5 text-right">
@@ -665,7 +675,7 @@ export default function StockPredictionPage() {
       {/* Reuse the exact native CreateOrderModal from Orders */}
       {orderDraft && (
         <CreateOrderModal
-          key={`${orderDraft.productId}-${orderDraft.supplierId ?? 'none'}`}
+          key={`${orderDraft.productId}-${orderDraft.supplierId ?? "none"}`}
           isOpen
           suppliers={suppliers}
           initialDraft={orderDraft}

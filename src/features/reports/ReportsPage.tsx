@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Banknote,
   CircleHelp,
@@ -9,7 +9,7 @@ import {
   TrendingUp,
   Wrench,
   X,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -18,8 +18,8 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts';
-import { toast } from 'sonner';
+} from "recharts";
+import { toast } from "sonner";
 import {
   KpiCard,
   KpiRowSkeleton,
@@ -27,32 +27,55 @@ import {
   TablePagination,
   TableSkeleton,
   type TableSkeletonColumn,
-} from '../../components/ui';
+} from "../../components/ui";
 import {
   reportsApi,
   type ReportsOverviewResponse,
-} from '../../config/api/reports.api';
-import { usePermissions } from '../../hooks/usePermissions';
-import { useTheme } from '../../hooks/useTheme';
+} from "../../config/api/reports.api";
+import { usePermissions } from "../../hooks/usePermissions";
+import { useTheme } from "../../hooks/useTheme";
 
 type ReportTabKey =
-  | 'sales'
-  | 'inventory'
-  | 'product_category'
-  | 'supplier'
-  | 'orders_returns'
-  | 'services'
-  | 'cashier_shifts';
+  | "sales"
+  | "inventory"
+  | "product_category"
+  | "supplier"
+  | "orders_returns"
+  | "services"
+  | "cashier_shifts";
 
 const REPORT_TABS: { key: ReportTabKey; label: string }[] = [
-  { key: 'sales', label: 'Sales Report' },
-  { key: 'inventory', label: 'Inventory Report' },
-  { key: 'product_category', label: 'Product & Category' },
-  { key: 'supplier', label: 'Supplier Performance' },
-  { key: 'orders_returns', label: 'Orders & Returns' },
-  { key: 'services', label: 'Services & Mechanics' },
-  { key: 'cashier_shifts', label: 'Cashier Shift Report' },
+  { key: "sales", label: "Sales Report" },
+  { key: "inventory", label: "Inventory Report" },
+  { key: "product_category", label: "Product & Category" },
+  { key: "supplier", label: "Supplier Performance" },
+  { key: "orders_returns", label: "Orders & Returns" },
+  { key: "services", label: "Services & Mechanics" },
+  { key: "cashier_shifts", label: "Cashier Shift Report" },
 ];
+
+// Number of mechanics shown in the "Mechanic Commission Split" card before collapsing.
+const MECHANIC_PREVIEW_COUNT = 4;
+
+// Local-date helpers — build YYYY-MM-DD from local getters to avoid the UTC
+// off-by-one that `toISOString()` introduces near midnight.
+const pad2 = (value: number) => String(value).padStart(2, "0");
+const toLocalIsoDate = (date: Date) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+// Default Reports range: last 4 months up to today (local). Not all-time.
+const DEFAULT_RANGE = (() => {
+  const end = new Date();
+  const start = new Date(end.getFullYear(), end.getMonth() - 4, end.getDate());
+  return { start: toLocalIsoDate(start), end: toLocalIsoDate(end) };
+})();
+
+// "Reset" target: last 1 year (max window). Never falls back to the complete dataset.
+const ONE_YEAR_RANGE = (() => {
+  const end = new Date();
+  const start = new Date(end.getFullYear() - 1, end.getMonth(), end.getDate());
+  return { start: toLocalIsoDate(start), end: toLocalIsoDate(end) };
+})();
 
 const EMPTY_OVERVIEW: ReportsOverviewResponse = {
   fromDate: null,
@@ -95,22 +118,22 @@ const EMPTY_OVERVIEW: ReportsOverviewResponse = {
 };
 
 const REPORT_SKELETON_COLUMNS: TableSkeletonColumn[] = [
-  { header: 'Column 1', widthClass: 'w-32' },
-  { header: 'Column 2', widthClass: 'w-32' },
-  { header: 'Column 3', widthClass: 'w-28' },
-  { header: 'Column 4', align: 'right', widthClass: 'w-24' },
-  { header: 'Column 5', align: 'right', widthClass: 'w-24' },
+  { header: "Column 1", widthClass: "w-32" },
+  { header: "Column 2", widthClass: "w-32" },
+  { header: "Column 3", widthClass: "w-28" },
+  { header: "Column 4", align: "right", widthClass: "w-24" },
+  { header: "Column 5", align: "right", widthClass: "w-24" },
 ];
 
 function formatCompactPeso(value: number): string {
-  if (value === 0) return '₱0';
+  if (value === 0) return "₱0";
   if (value >= 1_000_000) return `₱${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 1_000) return `₱${Math.round(value / 1_000)}k`;
   return `₱${value}`;
 }
 
 function formatPeso(value: number | null | undefined): string {
-  return `₱${Number(value ?? 0).toLocaleString('en-PH', {
+  return `₱${Number(value ?? 0).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -119,11 +142,11 @@ function formatPeso(value: number | null | undefined): string {
 function renderStatusBadge(status: string) {
   const normalized = status.trim().toLowerCase();
   if (
-    normalized === 'completed' ||
-    normalized === 'approved' ||
-    normalized === 'received' ||
-    normalized === 'normal stock' ||
-    normalized === 'closed'
+    normalized === "completed" ||
+    normalized === "approved" ||
+    normalized === "received" ||
+    normalized === "normal stock" ||
+    normalized === "closed"
   ) {
     return (
       <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
@@ -132,11 +155,11 @@ function renderStatusBadge(status: string) {
     );
   }
   if (
-    normalized === 'pending' ||
-    normalized === 'partial' ||
-    normalized === 'low stock' ||
-    normalized === 'refunded' ||
-    normalized === 'open'
+    normalized === "pending" ||
+    normalized === "partial" ||
+    normalized === "low stock" ||
+    normalized === "refunded" ||
+    normalized === "open"
   ) {
     return (
       <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
@@ -145,11 +168,11 @@ function renderStatusBadge(status: string) {
     );
   }
   if (
-    normalized === 'voided' ||
-    normalized === 'rejected' ||
-    normalized === 'cancelled' ||
-    normalized === 'out of stock' ||
-    normalized === 'short'
+    normalized === "voided" ||
+    normalized === "rejected" ||
+    normalized === "cancelled" ||
+    normalized === "out of stock" ||
+    normalized === "short"
   ) {
     return (
       <span className="inline-flex items-center rounded-full border border-red-200/80 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400">
@@ -174,7 +197,7 @@ function InsightCard({
   title,
   subtitle,
   insight,
-  className = '',
+  className = "",
   children,
 }: {
   title: string;
@@ -198,7 +221,7 @@ function InsightCard({
         <button
           type="button"
           onClick={() => setShowInsight((prev) => !prev)}
-          title={showInsight ? 'Back to chart view' : 'View chart insight'}
+          title={showInsight ? "Back to chart view" : "View chart insight"}
           aria-label={
             showInsight
               ? `Back to ${title} chart view`
@@ -207,8 +230,8 @@ function InsightCard({
           aria-pressed={showInsight}
           className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
             showInsight
-              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
           {showInsight ? (
@@ -245,7 +268,7 @@ function InsightCard({
 
           <div className="border-t border-border pt-3">
             <p className="text-xs leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">Tip:</span>{' '}
+              <span className="font-medium text-foreground">Tip:</span>{" "}
               {insight.actionTip}
             </p>
           </div>
@@ -260,30 +283,35 @@ function InsightCard({
 interface TableColumnDef {
   key: string;
   label: string;
-  align?: 'left' | 'right' | 'center';
+  align?: "left" | "right" | "center";
 }
 
 export default function ReportsPage() {
   const { can } = usePermissions();
-  const canExportReports = can('reports', 'export-reports');
+  const canExportReports = can("reports", "export-reports");
   const { theme } = useTheme();
-  const isDark = theme === 'dark';
+  const isDark = theme === "dark";
 
   const [overview, setOverview] =
     useState<ReportsOverviewResponse>(EMPTY_OVERVIEW);
   const [loading, setLoading] = useState(true);
 
-  // Global Date Range (deferred filter: applies once both Start & End Date are set)
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [appliedStartDate, setAppliedStartDate] = useState('');
-  const [appliedEndDate, setAppliedEndDate] = useState('');
+  // Global Date Range (deferred filter: applies once both Start & End Date are set).
+  // Seeds to the default (last 4 months) on first load; clearing them does NOT
+  // re-apply the default because that value only lives in these initializers.
+  const [startDate, setStartDate] = useState(DEFAULT_RANGE.start);
+  const [endDate, setEndDate] = useState(DEFAULT_RANGE.end);
+  const [appliedStartDate, setAppliedStartDate] = useState(DEFAULT_RANGE.start);
+  const [appliedEndDate, setAppliedEndDate] = useState(DEFAULT_RANGE.end);
 
   // Bottom table tab + search + pagination
-  const [activeTableTab, setActiveTableTab] = useState<ReportTabKey>('sales');
-  const [tableSearch, setTableSearch] = useState('');
+  const [activeTableTab, setActiveTableTab] = useState<ReportTabKey>("sales");
+  const [tableSearch, setTableSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Mechanic Commission Split card: collapsed to preview count by default.
+  const [showAllMechanics, setShowAllMechanics] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -291,14 +319,14 @@ export default function ReportsPage() {
       try {
         const res = await reportsApi.getOverview(
           appliedStartDate || undefined,
-          appliedEndDate || undefined
+          appliedEndDate || undefined,
         );
         if (!cancelled && res.data) {
           setOverview(res.data);
         }
       } catch {
         if (!cancelled) {
-          toast.error('Failed to load reports data.');
+          toast.error("Failed to load reports data.");
         }
       } finally {
         if (!cancelled) {
@@ -321,8 +349,8 @@ export default function ReportsPage() {
       setCurrentPage(1);
     } else if (!nextFrom && !endDate && (appliedStartDate || appliedEndDate)) {
       setLoading(true);
-      setAppliedStartDate('');
-      setAppliedEndDate('');
+      setAppliedStartDate("");
+      setAppliedEndDate("");
       setCurrentPage(1);
     }
   };
@@ -336,19 +364,23 @@ export default function ReportsPage() {
       setCurrentPage(1);
     } else if (!startDate && !nextTo && (appliedStartDate || appliedEndDate)) {
       setLoading(true);
-      setAppliedStartDate('');
-      setAppliedEndDate('');
+      setAppliedStartDate("");
+      setAppliedEndDate("");
       setCurrentPage(1);
     }
   };
 
   const resetDateRange = () => {
-    setStartDate('');
-    setEndDate('');
-    if (appliedStartDate || appliedEndDate) {
+    // Reset falls back to the last 1 year (max window), never the complete dataset.
+    setStartDate(ONE_YEAR_RANGE.start);
+    setEndDate(ONE_YEAR_RANGE.end);
+    if (
+      appliedStartDate !== ONE_YEAR_RANGE.start ||
+      appliedEndDate !== ONE_YEAR_RANGE.end
+    ) {
       setLoading(true);
-      setAppliedStartDate('');
-      setAppliedEndDate('');
+      setAppliedStartDate(ONE_YEAR_RANGE.start);
+      setAppliedEndDate(ONE_YEAR_RANGE.end);
       setCurrentPage(1);
     }
   };
@@ -359,16 +391,16 @@ export default function ReportsPage() {
     rows: Record<string, string | number>[];
   }>(() => {
     switch (activeTableTab) {
-      case 'sales':
+      case "sales":
         return {
           columns: [
-            { key: 'invoice', label: 'Invoice #' },
-            { key: 'date', label: 'Date' },
-            { key: 'cashier', label: 'Cashier' },
-            { key: 'payment', label: 'Payment' },
-            { key: 'items', label: 'Items', align: 'right' },
-            { key: 'total', label: 'Total', align: 'right' },
-            { key: 'status', label: 'Status', align: 'center' },
+            { key: "invoice", label: "Invoice #" },
+            { key: "date", label: "Date" },
+            { key: "cashier", label: "Cashier" },
+            { key: "payment", label: "Payment" },
+            { key: "items", label: "Items", align: "right" },
+            { key: "total", label: "Total", align: "right" },
+            { key: "status", label: "Status", align: "center" },
           ],
           rows: overview.tables.sales.map((r) => ({
             invoice: r.invoice,
@@ -380,14 +412,14 @@ export default function ReportsPage() {
             status: r.status,
           })),
         };
-      case 'inventory':
+      case "inventory":
         return {
           columns: [
-            { key: 'product', label: 'Product Name' },
-            { key: 'category', label: 'Category' },
-            { key: 'onHand', label: 'On Hand', align: 'right' },
-            { key: 'reorder', label: 'Reorder Level', align: 'right' },
-            { key: 'status', label: 'Stock Status', align: 'center' },
+            { key: "product", label: "Product Name" },
+            { key: "category", label: "Category" },
+            { key: "onHand", label: "On Hand", align: "right" },
+            { key: "reorder", label: "Reorder Level", align: "right" },
+            { key: "status", label: "Stock Status", align: "center" },
           ],
           rows: overview.tables.inventory.map((r) => ({
             product: r.product,
@@ -397,15 +429,15 @@ export default function ReportsPage() {
             status: r.status,
           })),
         };
-      case 'product_category':
+      case "product_category":
         return {
           columns: [
-            { key: 'category', label: 'Category' },
-            { key: 'products', label: 'Products', align: 'right' },
-            { key: 'units', label: 'Total Units', align: 'right' },
-            { key: 'costValue', label: 'Cost Value', align: 'right' },
-            { key: 'retailValue', label: 'Retail Value', align: 'right' },
-            { key: 'margin', label: 'Est. Margin', align: 'right' },
+            { key: "category", label: "Category" },
+            { key: "products", label: "Products", align: "right" },
+            { key: "units", label: "Total Units", align: "right" },
+            { key: "costValue", label: "Cost Value", align: "right" },
+            { key: "retailValue", label: "Retail Value", align: "right" },
+            { key: "margin", label: "Est. Margin", align: "right" },
           ],
           rows: overview.tables.productCategory.map((r) => ({
             category: r.category,
@@ -416,15 +448,15 @@ export default function ReportsPage() {
             margin: `${r.marginPct.toFixed(1)}%`,
           })),
         };
-      case 'supplier':
+      case "supplier":
         return {
           columns: [
-            { key: 'supplier', label: 'Supplier Name' },
-            { key: 'orders', label: 'Total Orders', align: 'right' },
-            { key: 'received', label: 'Received', align: 'right' },
-            { key: 'units', label: 'Units Delivered', align: 'right' },
-            { key: 'returns', label: 'Returns', align: 'right' },
-            { key: 'fulfillment', label: 'Fulfillment', align: 'right' },
+            { key: "supplier", label: "Supplier Name" },
+            { key: "orders", label: "Total Orders", align: "right" },
+            { key: "received", label: "Received", align: "right" },
+            { key: "units", label: "Units Delivered", align: "right" },
+            { key: "returns", label: "Returns", align: "right" },
+            { key: "fulfillment", label: "Fulfillment", align: "right" },
           ],
           rows: overview.tables.suppliers.map((r) => ({
             supplier: r.supplier,
@@ -435,15 +467,15 @@ export default function ReportsPage() {
             fulfillment: `${r.fulfillmentPct.toFixed(1)}%`,
           })),
         };
-      case 'orders_returns':
+      case "orders_returns":
         return {
           columns: [
-            { key: 'code', label: 'Reference #' },
-            { key: 'type', label: 'Record Type' },
-            { key: 'party', label: 'Supplier / Invoice' },
-            { key: 'date', label: 'Date' },
-            { key: 'qty', label: 'Items', align: 'right' },
-            { key: 'status', label: 'Status', align: 'center' },
+            { key: "code", label: "Reference #" },
+            { key: "type", label: "Record Type" },
+            { key: "party", label: "Supplier / Invoice" },
+            { key: "date", label: "Date" },
+            { key: "qty", label: "Items", align: "right" },
+            { key: "status", label: "Status", align: "center" },
           ],
           rows: overview.tables.ordersReturns.map((r) => ({
             code: r.code,
@@ -454,22 +486,22 @@ export default function ReportsPage() {
             status: r.status,
           })),
         };
-      case 'services':
+      case "services":
         return {
           columns: [
-            { key: 'mechanic', label: 'Mechanic' },
-            { key: 'jobs', label: 'Jobs Completed', align: 'right' },
-            { key: 'topService', label: 'Most Performed' },
-            { key: 'gross', label: 'Total Service Fee', align: 'right' },
+            { key: "mechanic", label: "Mechanic" },
+            { key: "jobs", label: "Jobs Completed", align: "right" },
+            { key: "topService", label: "Most Performed" },
+            { key: "gross", label: "Total Service Fee", align: "right" },
             {
-              key: 'mechanicShare',
+              key: "mechanicShare",
               label: `Mechanic Share (${overview.mechanicSharePercent}%)`,
-              align: 'right',
+              align: "right",
             },
             {
-              key: 'storeShare',
+              key: "storeShare",
               label: `Store Share (${overview.storeSharePercent}%)`,
-              align: 'right',
+              align: "right",
             },
           ],
           rows: overview.tables.services.map((r) => ({
@@ -481,16 +513,16 @@ export default function ReportsPage() {
             storeShare: formatPeso(r.storeShare),
           })),
         };
-      case 'cashier_shifts':
+      case "cashier_shifts":
         return {
           columns: [
-            { key: 'cashier', label: 'Cashier' },
-            { key: 'opened', label: 'Shift Date' },
-            { key: 'starting', label: 'Starting Cash', align: 'right' },
-            { key: 'sales', label: 'Cash Sales', align: 'right' },
-            { key: 'expected', label: 'Expected', align: 'right' },
-            { key: 'actual', label: 'Actual Count', align: 'right' },
-            { key: 'status', label: 'Status', align: 'center' },
+            { key: "cashier", label: "Cashier" },
+            { key: "opened", label: "Shift Date" },
+            { key: "starting", label: "Starting Cash", align: "right" },
+            { key: "sales", label: "Cash Sales", align: "right" },
+            { key: "expected", label: "Expected", align: "right" },
+            { key: "actual", label: "Actual Count", align: "right" },
+            { key: "status", label: "Status", align: "center" },
           ],
           rows: overview.tables.cashierShifts.map((r) => ({
             cashier: r.cashier,
@@ -498,7 +530,7 @@ export default function ReportsPage() {
             starting: formatPeso(r.starting),
             sales: formatPeso(r.sales),
             expected: formatPeso(r.expected),
-            actual: r.actual !== null ? formatPeso(r.actual) : '—',
+            actual: r.actual !== null ? formatPeso(r.actual) : "—",
             status: r.status,
           })),
         };
@@ -510,10 +542,10 @@ export default function ReportsPage() {
     if (!q) return activeTable.rows;
     return activeTable.rows.filter((row) =>
       Object.values(row).some((val) =>
-        String(val ?? '')
+        String(val ?? "")
           .toLowerCase()
-          .includes(q)
-      )
+          .includes(q),
+      ),
     );
   }, [activeTable.rows, tableSearch]);
 
@@ -528,27 +560,27 @@ export default function ReportsPage() {
     if (points.length === 0) {
       return {
         summary:
-          'Tracks daily completed gross revenue (blue bars) alongside invoice volume (red bars) for the selected period.',
-        takeaways: ['No completed sales recorded in the selected date range.'],
+          "Tracks daily completed gross revenue (blue bars) alongside invoice volume (red bars) for the selected period.",
+        takeaways: ["No completed sales recorded in the selected date range."],
         actionTip:
-          'Complete POS transactions or expand the date range to inspect daily performance.',
+          "Complete POS transactions or expand the date range to inspect daily performance.",
       };
     }
     const peak = points.reduce((best, cur) =>
-      cur.revenue > best.revenue ? cur : best
+      cur.revenue > best.revenue ? cur : best,
     );
     const avgRev =
       points.reduce((sum, p) => sum + Number(p.revenue || 0), 0) /
       points.length;
     return {
       summary:
-        'Tracks daily completed gross revenue (blue bars) alongside invoice volume (red bars), excluding voided and refunded sales.',
+        "Tracks daily completed gross revenue (blue bars) alongside invoice volume (red bars), excluding voided and refunded sales.",
       takeaways: [
-        `Peak sales day was ${peak.label} with ${formatPeso(peak.revenue)} across ${peak.transactions} ${peak.transactions === 1 ? 'transaction' : 'transactions'}.`,
-        `Average daily revenue across ${points.length} active ${points.length === 1 ? 'day' : 'days'} is ${formatPeso(avgRev)}.`,
+        `Peak sales day was ${peak.label} with ${formatPeso(peak.revenue)} across ${peak.transactions} ${peak.transactions === 1 ? "transaction" : "transactions"}.`,
+        `Average daily revenue across ${points.length} active ${points.length === 1 ? "day" : "days"} is ${formatPeso(avgRev)}.`,
       ],
       actionTip:
-        'Use peak and slow days to plan mechanic staffing, cashier shifts, and restock timing.',
+        "Use peak and slow days to plan mechanic staffing, cashier shifts, and restock timing.",
     };
   }, [overview.dailySalesTrend]);
 
@@ -557,22 +589,22 @@ export default function ReportsPage() {
     if (cats.length === 0) {
       return {
         summary:
-          'Shows how much each motorcycle parts category contributes to completed product sales.',
-        takeaways: ['No product category sales recorded in this period yet.'],
+          "Shows how much each motorcycle parts category contributes to completed product sales.",
+        takeaways: ["No product category sales recorded in this period yet."],
         actionTip:
-          'Once products are sold via POS, category share will highlight your strongest segments.',
+          "Once products are sold via POS, category share will highlight your strongest segments.",
       };
     }
     const top = cats[0];
     return {
       summary:
-        'Shows how much each motorcycle parts category contributes to completed product sales during the selected period.',
+        "Shows how much each motorcycle parts category contributes to completed product sales during the selected period.",
       takeaways: [
         `${top.label} leads category revenue at ${top.sharePct.toFixed(1)}% (${formatPeso(top.amount)}).`,
-        `${cats.length} active ${cats.length === 1 ? 'category' : 'categories'} generated product sales in this period.`,
+        `${cats.length} active ${cats.length === 1 ? "category" : "categories"} generated product sales in this period.`,
       ],
       actionTip:
-        'Prioritize purchase orders and shelf stock for top-contributing categories so fast movers stay available.',
+        "Prioritize purchase orders and shelf stock for top-contributing categories so fast movers stay available.",
     };
   }, [overview.categoryRevenueShare]);
 
@@ -581,22 +613,24 @@ export default function ReportsPage() {
     if (list.length === 0) {
       return {
         summary:
-          'Breaks down completed collections by payment tender (Cash, GCash, and Maya) for drawer and e-wallet reconciliation.',
-        takeaways: ['No completed payment collections recorded in this period.'],
+          "Breaks down completed collections by payment tender (Cash, GCash, and Maya) for drawer and e-wallet reconciliation.",
+        takeaways: [
+          "No completed payment collections recorded in this period.",
+        ],
         actionTip:
-          'Cross-check Cash totals against Cashier Shift logs and digital payments against e-wallet statements.',
+          "Cross-check Cash totals against Cashier Shift logs and digital payments against e-wallet statements.",
       };
     }
     const top = list[0];
     return {
       summary:
-        'Breaks down completed collections by payment tender (Cash, GCash, and Maya) for drawer and e-wallet reconciliation.',
+        "Breaks down completed collections by payment tender (Cash, GCash, and Maya) for drawer and e-wallet reconciliation.",
       takeaways: [
-        `${top.method} is the leading tender at ${top.sharePct.toFixed(1)}% (${formatPeso(top.amount)} across ${top.transactions} ${top.transactions === 1 ? 'transaction' : 'transactions'}).`,
-        `${list.length} payment ${list.length === 1 ? 'method was' : 'methods were'} used across completed invoices.`,
+        `${top.method} is the leading tender at ${top.sharePct.toFixed(1)}% (${formatPeso(top.amount)} across ${top.transactions} ${top.transactions === 1 ? "transaction" : "transactions"}).`,
+        `${list.length} payment ${list.length === 1 ? "method was" : "methods were"} used across completed invoices.`,
       ],
       actionTip:
-        'Cross-check Cash totals against Cashier Shift logs and digital payments against e-wallet statements.',
+        "Cross-check Cash totals against Cashier Shift logs and digital payments against e-wallet statements.",
     };
   }, [overview.paymentMethodBreakdown]);
 
@@ -605,22 +639,22 @@ export default function ReportsPage() {
     if (items.length === 0) {
       return {
         summary:
-          'Ranks your highest-grossing products and services based on completed POS sales.',
-        takeaways: ['No product or service sales recorded in this period yet.'],
+          "Ranks your highest-grossing products and services based on completed POS sales.",
+        takeaways: ["No product or service sales recorded in this period yet."],
         actionTip:
-          'Keep higher reorder levels on top-selling items once sales data builds up.',
+          "Keep higher reorder levels on top-selling items once sales data builds up.",
       };
     }
     const top = items[0];
     return {
       summary:
-        'Ranks your highest-grossing products and services based on completed POS sales.',
+        "Ranks your highest-grossing products and services based on completed POS sales.",
       takeaways: [
         `${top.name} ranks #1 with ${formatPeso(top.revenue)} (${top.subtitle}).`,
-        `Showing top ${items.length} revenue-generating ${items.length === 1 ? 'item' : 'items'} for the selected period.`,
+        `Showing top ${items.length} revenue-generating ${items.length === 1 ? "item" : "items"} for the selected period.`,
       ],
       actionTip:
-        'Maintain healthy reorder thresholds on top-selling products and pair them with workshop services at POS.',
+        "Maintain healthy reorder thresholds on top-selling products and pair them with workshop services at POS.",
     };
   }, [overview.topSellingProducts]);
 
@@ -628,26 +662,26 @@ export default function ReportsPage() {
     const mechs = overview.mechanicCommissions;
     const totalMechShare = mechs.reduce(
       (sum, m) => sum + Number(m.mechanicShare || 0),
-      0
+      0,
     );
     const totalStoreShare = mechs.reduce(
       (sum, m) => sum + Number(m.storeShare || 0),
-      0
+      0,
     );
     const top = mechs[0];
     return {
       summary: `Summarizes service fees per active mechanic and splits labor revenue into Mechanic Commission (${overview.mechanicSharePercent}%) and Store Share (${overview.storeSharePercent}%). Deleted and archived mechanics are excluded.`,
       takeaways:
         mechs.length === 0
-          ? ['No active mechanics found.']
+          ? ["No active mechanics found."]
           : [
               top && top.jobs > 0
-                ? `${top.mechanicName} leads with ${top.jobs} ${top.jobs === 1 ? 'job' : 'jobs'} (${formatPeso(top.grossFee)}).`
-                : 'No completed service jobs assigned to active mechanics in this period yet.',
+                ? `${top.mechanicName} leads with ${top.jobs} ${top.jobs === 1 ? "job" : "jobs"} (${formatPeso(top.grossFee)}).`
+                : "No completed service jobs assigned to active mechanics in this period yet.",
               `Total payable mechanic commission: ${formatPeso(totalMechShare)}; net store share: ${formatPeso(totalStoreShare)}.`,
             ],
       actionTip:
-        'Use this breakdown as the basis for weekly or bi-monthly mechanic commission payouts.',
+        "Use this breakdown as the basis for weekly or bi-monthly mechanic commission payouts.",
     };
   }, [
     overview.mechanicCommissions,
@@ -660,22 +694,24 @@ export default function ReportsPage() {
     if (list.length === 0) {
       return {
         summary:
-          'Lists the most frequently performed workshop services to highlight customer demand.',
-        takeaways: ['No completed service tickets recorded in this period yet.'],
+          "Lists the most frequently performed workshop services to highlight customer demand.",
+        takeaways: [
+          "No completed service tickets recorded in this period yet.",
+        ],
         actionTip:
-          'Keep consumable parts tied to frequent services well stocked.',
+          "Keep consumable parts tied to frequent services well stocked.",
       };
     }
     const top = list[0];
     return {
       summary:
-        'Lists the most frequently performed workshop services to highlight customer demand.',
+        "Lists the most frequently performed workshop services to highlight customer demand.",
       takeaways: [
         `${top.name} is the most requested service with ${top.subtitle} (${formatPeso(top.revenue)}).`,
-        `${list.length} distinct workshop ${list.length === 1 ? 'service was' : 'services were'} performed in this period.`,
+        `${list.length} distinct workshop ${list.length === 1 ? "service was" : "services were"} performed in this period.`,
       ],
       actionTip:
-        'Keep consumable parts tied to your top services (oil, brake pads, filters) consistently in stock.',
+        "Keep consumable parts tied to your top services (oil, brake pads, filters) consistently in stock.",
     };
   }, [overview.topRequestedServices]);
 
@@ -684,49 +720,53 @@ export default function ReportsPage() {
     const attentionCount = sh.lowCount + sh.outCount;
     return {
       summary:
-        'Monitors stock health across all active, non-archived, and non-deleted products by comparing on-hand quantity against each product’s reorder threshold.',
+        "Monitors stock health across all active, non-archived, and non-deleted products by comparing on-hand quantity against each product’s reorder threshold.",
       takeaways: [
         `${sh.normalPct.toFixed(1)}% of active products (${sh.normalCount} of ${sh.totalProducts}) are at healthy stock levels.`,
-        `${attentionCount} ${attentionCount === 1 ? 'product needs' : 'products need'} attention: ${sh.lowCount} Low Stock and ${sh.outCount} Out of Stock.`,
+        `${attentionCount} ${attentionCount === 1 ? "product needs" : "products need"} attention: ${sh.lowCount} Low Stock and ${sh.outCount} Out of Stock.`,
       ],
       actionTip:
-        'Check the Inventory Report tab below or create purchase orders in Orders & Return for low and out-of-stock items.',
+        "Check the Inventory Report tab below or create purchase orders in Orders & Return for low and out-of-stock items.",
     };
   }, [overview.stockHealth]);
 
-  const handleGlobalExport = (format: 'PDF' | 'Word' | 'Excel') => {
+  const handleGlobalExport = (format: "PDF" | "Word" | "Excel") => {
     const periodLabel =
       appliedStartDate && appliedEndDate
         ? `${appliedStartDate} to ${appliedEndDate}`
-        : 'All Time';
-    toast.info(
-      `Export ${format} (${periodLabel}) — placeholder preview only.`
-    );
+        : "All Time";
+    toast.info(`Export ${format} (${periodLabel}) — placeholder preview only.`);
   };
 
   const stockHealthItems = [
     {
-      label: 'Normal Stock',
+      label: "Normal Stock",
       valueText: `${overview.stockHealth.normalCount} products (${overview.stockHealth.normalPct.toFixed(1)}%)`,
       pct: overview.stockHealth.normalPct,
-      subLeft: 'Healthy stock level',
-      barColor: 'bg-emerald-500',
+      subLeft: "Healthy stock level",
+      barColor: "bg-emerald-500",
     },
     {
-      label: 'Low Stock',
+      label: "Low Stock",
       valueText: `${overview.stockHealth.lowCount} products (${overview.stockHealth.lowPct.toFixed(1)}%)`,
       pct: overview.stockHealth.lowPct,
-      subLeft: 'At or below reorder level',
-      barColor: 'bg-amber-500',
+      subLeft: "At or below reorder level",
+      barColor: "bg-amber-500",
     },
     {
-      label: 'Out of Stock',
+      label: "Out of Stock",
       valueText: `${overview.stockHealth.outCount} products (${overview.stockHealth.outPct.toFixed(1)}%)`,
       pct: overview.stockHealth.outPct,
-      subLeft: 'Needs immediate restock',
-      barColor: 'bg-red-500',
+      subLeft: "Needs immediate restock",
+      barColor: "bg-red-500",
     },
   ];
+
+  // Mechanic Commission Split: list is sorted by revenue desc (backend);
+  // collapse to MECHANIC_PREVIEW_COUNT until the user expands it.
+  const visibleMechanics = showAllMechanics
+    ? overview.mechanicCommissions
+    : overview.mechanicCommissions.slice(0, MECHANIC_PREVIEW_COUNT);
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
@@ -787,7 +827,7 @@ export default function ReportsPage() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
-                <span>Clear Dates</span>
+                <span>Reset</span>
               </button>
             )}
           </div>
@@ -797,7 +837,7 @@ export default function ReportsPage() {
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 lg:border-t-0 lg:pt-0">
               <button
                 type="button"
-                onClick={() => handleGlobalExport('PDF')}
+                onClick={() => handleGlobalExport("PDF")}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <FileText className="h-4 w-4 text-red-600 dark:text-red-400" />
@@ -805,7 +845,7 @@ export default function ReportsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleGlobalExport('Word')}
+                onClick={() => handleGlobalExport("Word")}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -813,7 +853,7 @@ export default function ReportsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleGlobalExport('Excel')}
+                onClick={() => handleGlobalExport("Excel")}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -832,7 +872,7 @@ export default function ReportsPage() {
           <KpiCard
             label="Gross Revenue"
             value={formatPeso(overview.kpis.grossRevenue)}
-            subtitle={`${overview.kpis.completedInvoices} completed ${overview.kpis.completedInvoices === 1 ? 'invoice' : 'invoices'}`}
+            subtitle={`${overview.kpis.completedInvoices} completed ${overview.kpis.completedInvoices === 1 ? "invoice" : "invoices"}`}
             icon={<Banknote className="h-4 w-4" />}
           />
           <KpiCard
@@ -844,13 +884,13 @@ export default function ReportsPage() {
           <KpiCard
             label="Service Revenue"
             value={formatPeso(overview.kpis.serviceRevenue)}
-            subtitle={`${overview.kpis.serviceJobsCount} completed repair ${overview.kpis.serviceJobsCount === 1 ? 'job' : 'jobs'}`}
+            subtitle={`${overview.kpis.serviceJobsCount} completed repair ${overview.kpis.serviceJobsCount === 1 ? "job" : "jobs"}`}
             icon={<Wrench className="h-4 w-4" />}
           />
           <KpiCard
             label="Inventory Retail Value"
             value={formatPeso(overview.kpis.inventoryRetailValue)}
-            subtitle={`${overview.kpis.activeProductsCount} active ${overview.kpis.activeProductsCount === 1 ? 'product' : 'products'} on hand`}
+            subtitle={`${overview.kpis.activeProductsCount} active ${overview.kpis.activeProductsCount === 1 ? "product" : "products"} on hand`}
             icon={<Package className="h-4 w-4" />}
           />
         </div>
@@ -866,7 +906,7 @@ export default function ReportsPage() {
             subtitle={
               appliedStartDate && appliedEndDate
                 ? `Completed sales vs. invoice count · ${appliedStartDate} to ${appliedEndDate}`
-                : 'Completed sales vs. invoice count across all dates'
+                : "Completed sales vs. invoice count across all dates"
             }
             insight={salesInsight}
           >
@@ -887,13 +927,13 @@ export default function ReportsPage() {
                       <CartesianGrid
                         strokeDasharray="3 3"
                         vertical={false}
-                        stroke={isDark ? '#27272a' : '#e4e4e7'}
+                        stroke={isDark ? "#27272a" : "#e4e4e7"}
                       />
                       <XAxis
                         dataKey="label"
                         tick={{
                           fontSize: 12,
-                          fill: isDark ? '#a1a1aa' : '#71717a',
+                          fill: isDark ? "#a1a1aa" : "#71717a",
                         }}
                         axisLine={false}
                         tickLine={false}
@@ -903,7 +943,7 @@ export default function ReportsPage() {
                         tickFormatter={formatCompactPeso}
                         tick={{
                           fontSize: 12,
-                          fill: isDark ? '#a1a1aa' : '#71717a',
+                          fill: isDark ? "#a1a1aa" : "#71717a",
                         }}
                         axisLine={false}
                         tickLine={false}
@@ -915,7 +955,7 @@ export default function ReportsPage() {
                         allowDecimals={false}
                         tick={{
                           fontSize: 12,
-                          fill: isDark ? '#a1a1aa' : '#71717a',
+                          fill: isDark ? "#a1a1aa" : "#71717a",
                         }}
                         axisLine={false}
                         tickLine={false}
@@ -924,21 +964,21 @@ export default function ReportsPage() {
                       <Tooltip
                         cursor={{
                           fill: isDark
-                            ? 'rgba(255,255,255,0.04)'
-                            : 'rgba(0,0,0,0.04)',
+                            ? "rgba(255,255,255,0.04)"
+                            : "rgba(0,0,0,0.04)",
                         }}
                         contentStyle={{
-                          backgroundColor: isDark ? '#18181b' : '#ffffff',
-                          borderColor: isDark ? '#27272a' : '#e4e4e7',
-                          borderRadius: '0.5rem',
-                          fontSize: '12px',
-                          color: isDark ? '#f4f4f5' : '#18181b',
+                          backgroundColor: isDark ? "#18181b" : "#ffffff",
+                          borderColor: isDark ? "#27272a" : "#e4e4e7",
+                          borderRadius: "0.5rem",
+                          fontSize: "12px",
+                          color: isDark ? "#f4f4f5" : "#18181b",
                         }}
                         formatter={(value, name) => {
-                          if (name === 'Revenue') {
-                            return [formatPeso(Number(value)), 'Revenue'];
+                          if (name === "Revenue") {
+                            return [formatPeso(Number(value)), "Revenue"];
                           }
-                          return [Number(value), 'Transactions'];
+                          return [Number(value), "Transactions"];
                         }}
                       />
                       <Bar
@@ -1051,8 +1091,8 @@ export default function ReportsPage() {
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {item.transactions}{' '}
-                      {item.transactions === 1 ? 'transaction' : 'transactions'}
+                      {item.transactions}{" "}
+                      {item.transactions === 1 ? "transaction" : "transactions"}
                     </p>
                   </div>
                 ))}
@@ -1109,7 +1149,11 @@ export default function ReportsPage() {
           <InsightCard
             className="xl:col-span-4"
             title="Mechanic Commission Split"
-            subtitle={`Completed jobs and ${overview.mechanicSharePercent}% / ${overview.storeSharePercent}% share per mechanic`}
+            subtitle={
+              showAllMechanics
+                ? `All ${overview.mechanicCommissions.length} mechanics by completed service revenue · ${overview.mechanicSharePercent}% / ${overview.storeSharePercent}% split`
+                : `Top ${Math.min(MECHANIC_PREVIEW_COUNT, overview.mechanicCommissions.length)} mechanics by completed service revenue · ${overview.mechanicSharePercent}% / ${overview.storeSharePercent}% split`
+            }
             insight={mechanicInsight}
           >
             {loading ? (
@@ -1124,12 +1168,12 @@ export default function ReportsPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {overview.mechanicCommissions.map((mech) => (
+                {visibleMechanics.map((mech) => (
                   <div key={mech.mechanicName} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-sm">
                       <span className="truncate text-foreground">
-                        {mech.mechanicName} ({mech.jobs}{' '}
-                        {mech.jobs === 1 ? 'job' : 'jobs'})
+                        {mech.mechanicName} ({mech.jobs}{" "}
+                        {mech.jobs === 1 ? "job" : "jobs"})
                       </span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">
                         {formatPeso(mech.grossFee)}
@@ -1147,6 +1191,18 @@ export default function ReportsPage() {
                     </div>
                   </div>
                 ))}
+                {overview.mechanicCommissions.length >
+                  MECHANIC_PREVIEW_COUNT && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllMechanics((prev) => !prev)}
+                    className="w-full rounded-lg border border-border bg-white dark:bg-zinc-900 py-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  >
+                    {showAllMechanics
+                      ? "See less"
+                      : `See more (${overview.mechanicCommissions.length - MECHANIC_PREVIEW_COUNT} more)`}
+                  </button>
+                )}
               </div>
             )}
           </InsightCard>
@@ -1248,13 +1304,13 @@ export default function ReportsPage() {
                 aria-selected={isSelected}
                 onClick={() => {
                   setActiveTableTab(tab.key);
-                  setTableSearch('');
+                  setTableSearch("");
                   setCurrentPage(1);
                 }}
                 className={`inline-flex h-12 shrink-0 items-center border-b-2 px-4 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   isSelected
-                    ? 'border-b-zinc-900 text-foreground dark:border-b-zinc-100'
-                    : 'border-b-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30'
+                    ? "border-b-zinc-900 text-foreground dark:border-b-zinc-100"
+                    : "border-b-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
                 }`}
               >
                 {tab.label}
@@ -1281,7 +1337,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setTableSearch('');
+                  setTableSearch("");
                   setCurrentPage(1);
                 }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
@@ -1294,8 +1350,8 @@ export default function ReportsPage() {
 
           {!loading && (
             <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-              {filteredRows.length}{' '}
-              {filteredRows.length === 1 ? 'record' : 'records'}
+              {filteredRows.length}{" "}
+              {filteredRows.length === 1 ? "record" : "records"}
             </span>
           )}
         </div>
@@ -1309,13 +1365,13 @@ export default function ReportsPage() {
             </div>
             <p className="text-sm font-semibold text-foreground">
               {tableSearch.trim()
-                ? 'No matching records found'
-                : 'No records available'}
+                ? "No matching records found"
+                : "No records available"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {tableSearch.trim()
-                ? 'Try adjusting your search query.'
-                : 'Records for this section will appear here once available.'}
+                ? "Try adjusting your search query."
+                : "Records for this section will appear here once available."}
             </p>
           </div>
         ) : (
@@ -1328,11 +1384,11 @@ export default function ReportsPage() {
                       <th
                         key={col.key}
                         className={`py-3 px-4 whitespace-nowrap ${
-                          col.align === 'right'
-                            ? 'text-right'
-                            : col.align === 'center'
-                              ? 'text-center'
-                              : 'text-left'
+                          col.align === "right"
+                            ? "text-right"
+                            : col.align === "center"
+                              ? "text-center"
+                              : "text-left"
                         }`}
                       >
                         {col.label}
@@ -1347,19 +1403,19 @@ export default function ReportsPage() {
                       className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40 transition-colors"
                     >
                       {activeTable.columns.map((col) => {
-                        const rawValue = String(row[col.key] ?? '—');
+                        const rawValue = String(row[col.key] ?? "—");
                         return (
                           <td
                             key={col.key}
                             className={`py-3.5 px-4 whitespace-nowrap font-normal text-foreground tabular-nums ${
-                              col.align === 'right'
-                                ? 'text-right'
-                                : col.align === 'center'
-                                  ? 'text-center'
-                                  : 'text-left'
+                              col.align === "right"
+                                ? "text-right"
+                                : col.align === "center"
+                                  ? "text-center"
+                                  : "text-left"
                             }`}
                           >
-                            {col.key === 'status' && rawValue !== '—'
+                            {col.key === "status" && rawValue !== "—"
                               ? renderStatusBadge(rawValue)
                               : rawValue}
                           </td>
