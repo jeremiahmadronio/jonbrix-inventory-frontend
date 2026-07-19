@@ -95,7 +95,7 @@ export function CreateOrderModal({
   const [notes, setNotes] = useState(() => {
     if (replacementSource) return `Replacement for ${replacementSource.orderCode}`;
     if (initialDraft?.notes) return initialDraft.notes;
-    return '';
+    return 'Standard restock order.';
   });
   const [supplierProducts, setSupplierProducts] = useState<
     SupplierProductSummary[]

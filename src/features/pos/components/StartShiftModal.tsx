@@ -15,6 +15,8 @@ interface StartShiftModalProps {
   onStarted: (shift: CashierShiftRow) => void;
 }
 
+const DEFAULT_START_SHIFT_NOTE = 'Opening cash drawer — regular shift.';
+
 function StartShiftModal({
   isOpen,
   onClose,
@@ -22,7 +24,7 @@ function StartShiftModal({
   onStarted,
 }: StartShiftModalProps) {
   const [startingCash, setStartingCash] = useState('0.00');
-  const [shiftNotes, setShiftNotes] = useState('');
+  const [shiftNotes, setShiftNotes] = useState(DEFAULT_START_SHIFT_NOTE);
   const [submitting, setSubmitting] = useState(false);
 
   const parsedAmount = Number(startingCash);

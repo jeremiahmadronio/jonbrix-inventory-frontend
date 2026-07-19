@@ -31,7 +31,9 @@ export function CreateSupplierReturnModal({
   onSuccess,
 }: CreateSupplierReturnModalProps) {
   const [supplierId, setSupplierId] = useState('');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(
+    'Damaged or defective item returned to supplier.'
+  );
   const [bypassInventory, setBypassInventory] = useState(false);
   const [supplierProducts, setSupplierProducts] = useState<
     SupplierProductSummary[]

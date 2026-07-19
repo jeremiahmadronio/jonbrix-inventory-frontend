@@ -34,6 +34,8 @@ import {
 import { usePermissions } from '../../hooks/usePermissions';
 import MechanicActionModal from './components/MechanicActionModal';
 import MechanicFormModal from './components/MechanicFormModal';
+import PayoutHistoryModal from './components/PayoutHistoryModal';
+import RecordPayoutModal from './components/RecordPayoutModal';
 import ServiceActionModal from './components/ServiceActionModal';
 import ServiceFormModal from './components/ServiceFormModal';
 import ServiceSplitSettingsModal from './components/ServiceSplitSettingsModal';
@@ -67,6 +69,7 @@ const buildSkeletonColumns = (
   },
   { header: 'Adjustment', align: 'right', widthClass: 'w-20' },
   { header: 'Total Earnings', align: 'right', widthClass: 'w-20' },
+  { header: 'Remaining', align: 'right', widthClass: 'w-20' },
   { header: 'Status', align: 'center', widthClass: 'w-16' },
   { header: 'Actions', align: 'right', widthClass: 'w-28' },
 ];
@@ -136,6 +139,8 @@ function MechanicsPage() {
     mechanic: MechanicRow;
     mode: 'archive' | 'trash';
   } | null>(null);
+  const [payoutTarget, setPayoutTarget] = useState<MechanicRow | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<MechanicRow | null>(null);
 
   const [serviceFormOpen, setServiceFormOpen] = useState(false);
   const [editingService, setEditingService] =
@@ -480,25 +485,26 @@ function MechanicsPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    <th className="py-3 px-4">Mechanic Name</th>
-                    <th className="py-3 px-4 text-right">Total Sales</th>
-                    <th className="py-3 px-4 text-right">
+                    <th className="py-3 px-3 whitespace-nowrap">Mechanic Name</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Total Sales</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">
                       Mechanic Share ({summary.mechanicSharePercent}%)
                     </th>
-                    <th className="py-3 px-4 text-right">
+                    <th className="py-3 px-3 text-right whitespace-nowrap">
                       Store Share ({summary.storeSharePercent}%)
                     </th>
-                    <th className="py-3 px-4 text-right">Adjustment</th>
-                    <th className="py-3 px-4 text-right">Total Earnings</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Adjustment</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Total Earnings</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Remaining</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
 
                 {mechanics.length === 0 ? (
                   <tbody>
                     <tr>
-                      <td colSpan={8} className="py-14 px-4 text-center">
+                      <td colSpan={9} className="py-14 px-4 text-center">
                         <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                           <Wrench className="h-8 w-8 opacity-40" />
                           <p className="text-sm font-medium text-foreground">
@@ -524,25 +530,34 @@ function MechanicsPage() {
                           key={mechanic.mechanicId}
                           className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40 transition-colors"
                         >
-                          <td className="py-3.5 px-4 font-medium text-foreground">
+                          <td className="py-3.5 px-3 font-medium text-foreground whitespace-nowrap">
                             {mechanic.fullName}
                           </td>
-                          <td className="py-3.5 px-4 text-right tabular-nums text-foreground">
+                          <td className="py-3.5 px-3 text-right tabular-nums text-foreground whitespace-nowrap">
                             {formatCurrency(mechanic.totalSales)}
                           </td>
-                          <td className="py-3.5 px-4 text-right tabular-nums text-foreground">
+                          <td className="py-3.5 px-3 text-right tabular-nums text-foreground whitespace-nowrap">
                             {formatCurrency(mechanic.mechanicShare)}
                           </td>
-                          <td className="py-3.5 px-4 text-right tabular-nums text-muted-foreground">
+                          <td className="py-3.5 px-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
                             {formatCurrency(mechanic.storeShare)}
                           </td>
-                          <td className="py-3.5 px-4 text-right tabular-nums text-muted-foreground">
+                          <td className="py-3.5 px-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
                             {formatAdjustment(mechanic.adjustment)}
                           </td>
-                          <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                          <td className="py-3.5 px-3 text-right tabular-nums font-medium text-foreground whitespace-nowrap">
                             {formatCurrency(mechanic.totalEarnings)}
                           </td>
-                          <td className="py-3.5 px-4 text-center">
+                          <td
+                            className={`py-3.5 px-3 text-right tabular-nums font-semibold whitespace-nowrap ${
+                              mechanic.remainingBalance > 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-muted-foreground'
+                            }`}
+                          >
+                            {formatCurrency(mechanic.remainingBalance)}
+                          </td>
+                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
                             <span
                               className={
                                 isActive
@@ -553,7 +568,7 @@ function MechanicsPage() {
                               {mechanic.status}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3 whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1">
                               {canManageMechanics && (
                                 <button
@@ -569,9 +584,7 @@ function MechanicsPage() {
                                 <button
                                   type="button"
                                   title="Record payout"
-                                  onClick={() =>
-                                    toast.info('Payout modal coming next.')
-                                  }
+                                  onClick={() => setPayoutTarget(mechanic)}
                                   className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
                                 >
                                   <Banknote className="h-4 w-4" />
@@ -580,11 +593,7 @@ function MechanicsPage() {
                               <button
                                 type="button"
                                 title="Payout history"
-                                onClick={() =>
-                                  toast.info(
-                                    'Payout history modal coming next.'
-                                  )
-                                }
+                                onClick={() => setHistoryTarget(mechanic)}
                                 className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                               >
                                 <History className="h-4 w-4" />
@@ -851,6 +860,21 @@ function MechanicsPage() {
         mode={actionTarget?.mode ?? null}
         onClose={() => setActionTarget(null)}
         onCompleted={triggerReload}
+      />
+
+      {/* Record Payout Modal */}
+      <RecordPayoutModal
+        isOpen={Boolean(payoutTarget)}
+        mechanic={payoutTarget}
+        onClose={() => setPayoutTarget(null)}
+        onSaved={triggerReload}
+      />
+
+      {/* Payout History Modal */}
+      <PayoutHistoryModal
+        isOpen={Boolean(historyTarget)}
+        mechanic={historyTarget}
+        onClose={() => setHistoryTarget(null)}
       />
 
       {/* Add / Edit Service Modal */}

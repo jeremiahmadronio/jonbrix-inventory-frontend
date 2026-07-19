@@ -45,7 +45,7 @@ export function CreateCustomerReturnModal({
 
   const [invoiceId, setInvoiceId] = useState('');
   const [returnType, setReturnType] = useState<'Refund' | 'Exchange'>('Refund');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState('Item returned by customer.');
   const [lines, setLines] = useState<DraftCustomerLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

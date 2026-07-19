@@ -17,6 +17,8 @@ export interface MechanicRow {
   storeShare: number;
   adjustment: number;
   totalEarnings: number;
+  totalPaidOut: number;
+  remainingBalance: number;
   status: string;
 }
 
@@ -38,6 +40,30 @@ export interface MechanicListParams {
 export interface MechanicPayload {
   fullName: string;
   status: 'Active' | 'Inactive';
+}
+
+export interface MechanicPayoutItem {
+  payoutId: number;
+  mechanicId: number;
+  mechanicName: string;
+  amount: number;
+  notes: string | null;
+  processedByName: string;
+  payoutDate: string;
+}
+
+export interface MechanicPayoutHistory {
+  mechanicId: number;
+  mechanicName: string;
+  totalEarnings: number;
+  totalPaidOut: number;
+  remainingBalance: number;
+  payouts: MechanicPayoutItem[];
+}
+
+export interface RecordMechanicPayoutPayload {
+  amount: number;
+  notes?: string;
 }
 
 function buildQuery(params: MechanicListParams): string {
@@ -81,4 +107,15 @@ export const mechanicApi = {
     apiClient.put<MechanicSummary>(`${MECHANICS_ENDPOINT}/settings/split`, {
       mechanicSharePercent,
     }),
+
+  getPayoutHistory: (mechanicId: number) =>
+    apiClient.get<MechanicPayoutHistory>(
+      `${MECHANICS_ENDPOINT}/${mechanicId}/payouts`
+    ),
+
+  recordPayout: (mechanicId: number, payload: RecordMechanicPayoutPayload) =>
+    apiClient.post<MechanicPayoutItem>(
+      `${MECHANICS_ENDPOINT}/${mechanicId}/payouts`,
+      payload
+    ),
 };

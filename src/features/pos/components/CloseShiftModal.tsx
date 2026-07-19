@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { BaseModal } from '../../../components/ui';
@@ -32,6 +32,18 @@ function CloseShiftModal({
   );
   const [shiftNotes, setShiftNotes] = useState(shift?.shiftNotes ?? '');
   const [submitting, setSubmitting] = useState(false);
+
+  const DEFAULT_CLOSE_NOTE = 'Cash count matched expected drawer balance.';
+
+  // Sync the pre-filled cash count & notes every time the modal opens
+  // so sales completed after shift start are always reflected.
+  useEffect(() => {
+    if (!isOpen || !shift) return;
+    setActualCount(Number(shift.totalExpected || 0).toFixed(2));
+    const existing = shift.shiftNotes?.trim() ?? '';
+    const isOpeningDefault = existing === 'Opening cash drawer — regular shift.';
+    setShiftNotes(!existing || isOpeningDefault ? DEFAULT_CLOSE_NOTE : existing);
+  }, [isOpen, shift]);
 
   const parsedActual = Number(actualCount);
   const isValid =
