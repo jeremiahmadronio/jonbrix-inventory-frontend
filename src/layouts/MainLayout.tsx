@@ -1,19 +1,17 @@
 import { useState } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
-import {
-  Bell,
-  Loader2,
-  LogOut,
-  Menu,
-  Moon,
-  Settings,
-  Sun,
-  User,
-} from 'lucide-react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Loader2, LogOut, Menu, Moon, Settings, Sun } from 'lucide-react';
 import { API_BASE_URL } from '../config/constants';
+import { SIDEBAR_SECTIONS } from '../config/navigation.config';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { Sidebar } from './Sidebar';
+
+const EXTRA_ROUTES: Record<string, { section: string; title: string }> = {
+  '/profile': { section: 'Account', title: 'Profile' },
+  '/notifications': { section: 'Account', title: 'Notifications' },
+  '/settings': { section: 'Account', title: 'Settings' },
+};
 
 function resolveAvatarUrl(path?: string | null): string {
   if (!path) return '';
@@ -28,8 +26,37 @@ function resolveAvatarUrl(path?: string | null): string {
   return `${apiOrigin}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase() || 'U';
+}
+
+function resolvePageMeta(pathname: string): { section: string; title: string } {
+  for (const section of SIDEBAR_SECTIONS) {
+    for (const item of section.items) {
+      if (item.path === pathname) {
+        return { section: section.title, title: item.name };
+      }
+      const subMatch = item.submenu?.find((sub) => sub.path === pathname);
+      if (subMatch) {
+        return { section: item.name, title: subMatch.name };
+      }
+    }
+  }
+  return (
+    EXTRA_ROUTES[pathname] ?? {
+      section: 'Jonbrix',
+      title: 'Workspace',
+    }
+  );
+}
+
 export function MainLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -40,6 +67,8 @@ export function MainLayout() {
   const [avatarErrorForUrl, setAvatarErrorForUrl] = useState<string | null>(
     null
   );
+
+  const pageMeta = resolvePageMeta(location.pathname);
 
   const isDark =
     theme === 'dark' ||
@@ -64,6 +93,7 @@ export function MainLayout() {
 
   const displayName = user?.fullName || user?.username || 'User';
   const roleLabel = user?.role || '—';
+  const initials = getInitials(displayName);
   const avatarSrc = resolveAvatarUrl(user?.avatarUrl);
   const showAvatar = Boolean(avatarSrc) && avatarErrorForUrl !== avatarSrc;
   const unreadCount = 0;
@@ -80,88 +110,106 @@ export function MainLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-md px-3 sm:px-6">
-          {/* Mobile menu trigger + brand title */}
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 px-4 sm:px-6">
+          {/* Left: Mobile drawer button / Desktop page breadcrumb */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer shrink-0"
+              className="md:hidden p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-lg text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer shrink-0"
               aria-label="Open sidebar"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="md:hidden font-extrabold text-sm bg-gradient-to-r from-violet-600 to-indigo-600 dark:from-violet-400 dark:to-indigo-400 bg-clip-text text-transparent tracking-tight truncate max-w-[120px]">
-              Jonbrix
+            <span className="md:hidden font-bold text-sm text-zinc-950 dark:text-zinc-50 tracking-tight truncate">
+              {pageMeta.title}
             </span>
+
+            <div className="hidden md:flex items-center gap-2 text-sm min-w-0">
+              <span className="text-zinc-400 dark:text-zinc-500 font-medium truncate">
+                {pageMeta.section}
+              </span>
+              <span className="text-zinc-300 dark:text-zinc-700">/</span>
+              <span className="font-semibold text-zinc-950 dark:text-zinc-50 truncate">
+                {pageMeta.title}
+              </span>
+            </div>
           </div>
 
-          {/* Right actions: Profile, Notifications, Theme, Settings */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <div className="flex items-center gap-1 sm:gap-1.5 rounded-lg border border-border/40 bg-zinc-50/50 dark:bg-zinc-900/30 py-1 pl-2 sm:pl-3 pr-1.5">
-              <Link
-                to="/profile"
-                className="flex min-w-0 max-w-[8rem] sm:max-w-[16rem] items-center gap-2 sm:gap-2.5 pr-1.5 sm:pr-2 transition-colors hover:opacity-90"
-                title="My profile"
-              >
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 shadow-sm border border-border/55">
-                  {showAvatar ? (
-                    <img
-                      src={avatarSrc}
-                      alt={displayName}
-                      className="h-full w-full object-cover"
-                      onError={() => setAvatarErrorForUrl(avatarSrc)}
-                    />
-                  ) : (
-                    <User className="h-3.5 w-3.5" strokeWidth={2.2} />
-                  )}
-                </div>
-                <div className="hidden min-w-0 text-left sm:block">
-                  <p className="truncate text-xs font-semibold leading-none text-zinc-800 dark:text-zinc-200">
-                    {displayName}
-                  </p>
-                  <p className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-0.5">
-                    {roleLabel}
-                  </p>
-                </div>
-              </Link>
-
-              <Link
-                to="/notifications"
-                className="relative rounded-md p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
-                aria-label="Notifications"
-                title="Notifications"
-              >
-                <Bell className="h-4 w-4" strokeWidth={2} />
-                {unreadCount > 0 && (
-                  <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-red-500 px-0.5 text-[8px] font-bold leading-none text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            </div>
+          {/* Right: Action icons + User profile */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <Link
+              to="/notifications"
+              className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                location.pathname === '/notifications'
+                  ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-100'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              }`}
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              {unreadCount > 0 && (
+                <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-lg p-2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle theme"
             >
               {isDark ? (
-                <Sun className="h-4 w-4 text-amber-400" />
+                <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} />
               ) : (
-                <Moon className="h-4 w-4 text-violet-600" />
+                <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} />
               )}
             </button>
 
             <Link
               to="/settings"
-              className="rounded-lg p-2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all"
+              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                location.pathname === '/settings'
+                  ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-100'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              }`}
               title="Settings"
               aria-label="Settings"
             >
-              <Settings className="h-4 w-4" strokeWidth={2} />
+              <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </Link>
+
+            <div className="mx-1.5 h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
+
+            <Link
+              to="/profile"
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+              title="My profile"
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full overflow-hidden bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold">
+                {showAvatar ? (
+                  <img
+                    src={avatarSrc}
+                    alt={displayName}
+                    className="h-full w-full object-cover"
+                    onError={() => setAvatarErrorForUrl(avatarSrc)}
+                  />
+                ) : (
+                  <span>{initials}</span>
+                )}
+              </div>
+              <div className="hidden sm:block text-left min-w-0 max-w-[10rem]">
+                <p className="truncate text-[13px] font-semibold leading-tight text-zinc-900 dark:text-zinc-100">
+                  {displayName}
+                </p>
+                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight mt-0.5">
+                  {roleLabel}
+                </p>
+              </div>
             </Link>
           </div>
         </header>

@@ -34,19 +34,26 @@ export function ThemeProvider({
 
   useEffect(() => {
     const root = window.document.documentElement;
-    root.classList.remove('light', 'dark');
 
-    if (theme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
-        .matches
-        ? 'dark'
-        : 'light';
+    const applyTheme = () => {
+      root.classList.remove('light', 'dark');
+      if (theme === 'system') {
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+          .matches
+          ? 'dark'
+          : 'light';
+        root.classList.add(systemTheme);
+      } else {
+        root.classList.add(theme);
+      }
+    };
 
-      root.classList.add(systemTheme);
-      return;
-    }
+    applyTheme();
 
-    root.classList.add(theme);
+    if (theme !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', applyTheme);
+    return () => media.removeEventListener('change', applyTheme);
   }, [theme]);
 
   useEffect(() => {
@@ -61,12 +68,12 @@ export function ThemeProvider({
   useEffect(() => {
     const root = window.document.documentElement;
     const sizes: Record<FontSize, string> = {
-      small: '16px',
-      medium: '18px',
-      large: '20px',
-      'extra-large': '22px',
+      small: '14px',
+      medium: '16px',
+      large: '17px',
+      'extra-large': '18px',
     };
-    const val = sizes[fontSize] || '18px';
+    const val = sizes[fontSize] || '16px';
     root.style.fontSize = val;
     root.style.setProperty('--font-size', val);
   }, [fontSize]);
