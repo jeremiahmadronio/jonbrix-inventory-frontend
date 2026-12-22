@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,6 +6,7 @@ import {
   Bell,
   Check,
   CheckCheck,
+  Loader2,
   Package,
   ShoppingCart,
   Trash2,
@@ -13,95 +14,12 @@ import {
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { TablePagination } from '../../components/ui';
-
-type NotificationType =
-  | 'out_of_stock'
-  | 'order_completed'
-  | 'stock_movement'
-  | 'sales_forecast'
-  | 'new_user'
-  | 'system_update';
-
-interface MockNotification {
-  id: number;
-  type: NotificationType;
-  title: string;
-  message: string;
-  link: string | null;
-  linkLabel: string | null;
-  isRead: boolean;
-  createdAt: string;
-}
-
-const INITIAL_NOTIFICATIONS: MockNotification[] = [
-  {
-    id: 1,
-    type: 'out_of_stock',
-    title: 'Low Stock Alert',
-    message:
-      'Motul Scooter LE 10W-40 has dropped to 4 units (below reorder level of 10).',
-    link: '/inventory',
-    linkLabel: 'View Inventory',
-    isRead: false,
-    createdAt: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 2,
-    type: 'order_completed',
-    title: 'Purchase Order Received',
-    message:
-      'PO-000004 from Apex Moto Parts Supply (45 items) has been marked as Received.',
-    link: '/orders',
-    linkLabel: 'View Orders',
-    isRead: false,
-    createdAt: new Date(Date.now() - 42 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 3,
-    type: 'new_user',
-    title: 'New User Account Created',
-    message:
-      'User account "james123" (Sales Operator) was created and sent a temporary password.',
-    link: '/users',
-    linkLabel: 'View Users',
-    isRead: false,
-    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 4,
-    type: 'sales_forecast',
-    title: 'Daily Sales Summary Ready',
-    message:
-      'Today’s store sales reached ₱14,820.00 across 19 completed transactions.',
-    link: '/reports',
-    linkLabel: 'Open Reports',
-    isRead: true,
-    createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 5,
-    type: 'stock_movement',
-    title: 'Stock Adjustment Recorded',
-    message:
-      'Bulk restock added +30 units to Brembo Front Brake Pads (BRK-BREM-1042).',
-    link: '/inventory',
-    linkLabel: 'View Inventory',
-    isRead: true,
-    createdAt: new Date(Date.now() - 22 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 6,
-    type: 'system_update',
-    title: 'Deleted Folder Retention Policy',
-    message:
-      'Auto-delete retention schedule is active at 30 days for all trashed items.',
-    link: '/archive',
-    linkLabel: 'View Archive',
-    isRead: true,
-    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-];
+import { Button, TablePagination } from '../../components/ui';
+import {
+  notificationsApi,
+  type NotificationFilter,
+  type NotificationItem,
+} from '../../config/api/notifications.api';
 
 function formatRelativeTime(iso: string): string {
   const date = new Date(iso);
@@ -115,94 +33,133 @@ function formatRelativeTime(iso: string): string {
   return `${Math.floor(diffSeconds / 86400)}d ago`;
 }
 
-function getTypeMeta(type: NotificationType) {
+function getTypeMeta(type: string) {
   switch (type) {
-    case 'out_of_stock':
+    case 'LOW_STOCK':
       return {
         icon: AlertTriangle,
         iconClass: 'text-red-600 dark:text-red-400',
         bgClass: 'bg-red-50 dark:bg-red-950/40',
+        linkLabel: 'View Inventory',
       };
-    case 'order_completed':
+    case 'PURCHASE_ORDER':
       return {
         icon: ShoppingCart,
         iconClass: 'text-emerald-600 dark:text-emerald-400',
         bgClass: 'bg-emerald-50 dark:bg-emerald-950/40',
+        linkLabel: 'View Orders',
       };
-    case 'sales_forecast':
-      return {
-        icon: TrendingUp,
-        iconClass: 'text-blue-600 dark:text-blue-400',
-        bgClass: 'bg-blue-50 dark:bg-blue-950/40',
-      };
-    case 'stock_movement':
-      return {
-        icon: Package,
-        iconClass: 'text-amber-600 dark:text-amber-400',
-        bgClass: 'bg-amber-50 dark:bg-amber-950/40',
-      };
-    case 'new_user':
+    case 'NEW_USER':
       return {
         icon: Users,
         iconClass: 'text-zinc-700 dark:text-zinc-300',
         bgClass: 'bg-zinc-100 dark:bg-zinc-800',
+        linkLabel: 'View Users',
+      };
+    case 'DAILY_SALES':
+      return {
+        icon: TrendingUp,
+        iconClass: 'text-blue-600 dark:text-blue-400',
+        bgClass: 'bg-blue-50 dark:bg-blue-950/40',
+        linkLabel: 'Open Reports',
+      };
+    case 'STOCK_ADJUSTMENT':
+      return {
+        icon: Package,
+        iconClass: 'text-amber-600 dark:text-amber-400',
+        bgClass: 'bg-amber-50 dark:bg-amber-950/40',
+        linkLabel: 'View Inventory',
       };
     default:
       return {
         icon: Bell,
         iconClass: 'text-zinc-700 dark:text-zinc-300',
         bgClass: 'bg-zinc-100 dark:bg-zinc-800',
+        linkLabel: 'View',
       };
   }
 }
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<MockNotification[]>(
-    INITIAL_NOTIFICATIONS
-  );
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [filter, setFilter] = useState<NotificationFilter>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [totalItems, setTotalItems] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => !n.isRead).length,
-    [notifications]
-  );
+  const loadNotifications = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [listRes, countRes] = await Promise.all([
+        notificationsApi.list({ page: currentPage, size: itemsPerPage, filter }),
+        notificationsApi.getCount(),
+      ]);
+      if (listRes.data) {
+        setNotifications(listRes.data.items);
+        setTotalItems(listRes.data.totalItems);
+      }
+      if (countRes.data) {
+        setUnreadCount(countRes.data.unreadCount);
+      }
+    } catch {
+      toast.error('Failed to load notifications.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentPage, itemsPerPage, filter]);
 
-  const filtered = useMemo(
-    () =>
-      filter === 'all'
-        ? notifications
-        : notifications.filter((n) => !n.isRead),
-    [filter, notifications]
-  );
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
-  const activePage = Math.min(currentPage, totalPages);
-  const paginated = filtered.slice(
-    (activePage - 1) * itemsPerPage,
-    activePage * itemsPerPage
-  );
-
-  const markAsRead = (id: number) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
+  const markAsRead = async (id: number) => {
+    try {
+      await notificationsApi.markRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch {
+      toast.error('Failed to update notification.');
+    }
   };
 
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    toast.success('All notifications marked as read.');
+  const markAllAsRead = async () => {
+    try {
+      await notificationsApi.markAllRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+      toast.success('All notifications marked as read.');
+    } catch {
+      toast.error('Failed to mark notifications as read.');
+    }
   };
 
-  const deleteNotification = (id: number) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-    toast.success('Notification removed.');
+  const deleteNotification = async (id: number) => {
+    const target = notifications.find((n) => n.id === id);
+    try {
+      await notificationsApi.remove(id);
+      toast.success('Notification removed.');
+      if (target && !target.isRead) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
+      void loadNotifications();
+    } catch {
+      toast.error('Failed to remove notification.');
+    }
   };
 
-  const clearAll = () => {
-    setNotifications([]);
-    toast.success('All notifications cleared.');
+  const clearAll = async () => {
+    try {
+      await notificationsApi.clearAll();
+      setUnreadCount(0);
+      toast.success('All notifications cleared.');
+      void loadNotifications();
+    } catch {
+      toast.error('Failed to clear notifications.');
+    }
   };
 
   return (
@@ -221,24 +178,27 @@ export default function NotificationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={markAllAsRead}
             disabled={unreadCount === 0}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-45 disabled:cursor-not-allowed"
           >
             <CheckCheck className="h-4 w-4" />
             <span>Mark All as Read</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={clearAll}
-            disabled={notifications.length === 0}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-red-600 dark:text-red-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-45 disabled:cursor-not-allowed"
+            disabled={totalItems === 0}
+            className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600"
           >
             <Trash2 className="h-4 w-4" />
             <span>Clear All</span>
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -254,11 +214,11 @@ export default function NotificationsPage() {
               }}
               className={`cursor-pointer rounded-md px-3 py-1.5 font-semibold transition-colors ${
                 filter === 'all'
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              All ({notifications.length})
+              All
             </button>
             <button
               type="button"
@@ -268,7 +228,7 @@ export default function NotificationsPage() {
               }}
               className={`cursor-pointer rounded-md px-3 py-1.5 font-semibold transition-colors ${
                 filter === 'unread'
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -277,11 +237,15 @@ export default function NotificationsPage() {
           </div>
 
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            {filtered.length} {filtered.length === 1 ? 'item' : 'items'}
+            {totalItems} {totalItems === 1 ? 'item' : 'items'}
           </p>
         </div>
 
-        {paginated.length === 0 ? (
+        {isLoading ? (
+          <div className="flex min-h-[18rem] items-center justify-center py-14">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : notifications.length === 0 ? (
           <div className="flex min-h-[18rem] flex-col items-center justify-center px-4 py-14 text-center">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <Bell className="h-5 w-5" />
@@ -298,14 +262,14 @@ export default function NotificationsPage() {
         ) : (
           <>
             <div className="divide-y divide-border/70">
-              {paginated.map((item) => {
+              {notifications.map((item) => {
                 const meta = getTypeMeta(item.type);
                 const Icon = meta.icon;
                 return (
                   <div
                     key={item.id}
                     className={`flex items-start justify-between gap-4 px-4 py-4 sm:px-5 transition-colors hover:bg-muted/30 ${
-                      item.isRead ? 'opacity-75' : 'bg-blue-500/[0.03]'
+                      item.isRead ? 'opacity-75' : 'bg-primary/[0.03]'
                     }`}
                   >
                     <div className="flex min-w-0 items-start gap-3.5">
@@ -320,7 +284,7 @@ export default function NotificationsPage() {
                             {item.title}
                           </p>
                           {!item.isRead && (
-                            <span className="h-2 w-2 rounded-full bg-blue-500" />
+                            <span className="h-2 w-2 rounded-full bg-primary" />
                           )}
                           <span className="text-xs text-muted-foreground tabular-nums">
                             {formatRelativeTime(item.createdAt)}
@@ -329,13 +293,15 @@ export default function NotificationsPage() {
                         <p className="text-sm text-muted-foreground leading-relaxed">
                           {item.message}
                         </p>
-                        {item.link && item.linkLabel && (
+                        {item.link && (
                           <Link
                             to={item.link}
-                            onClick={() => markAsRead(item.id)}
+                            onClick={() => {
+                              if (!item.isRead) void markAsRead(item.id);
+                            }}
                             className="inline-flex items-center gap-1 pt-0.5 text-xs font-semibold text-foreground hover:underline"
                           >
-                            <span>{item.linkLabel}</span>
+                            <span>{meta.linkLabel}</span>
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </Link>
                         )}
@@ -346,7 +312,7 @@ export default function NotificationsPage() {
                       {!item.isRead && (
                         <button
                           type="button"
-                          onClick={() => markAsRead(item.id)}
+                          onClick={() => void markAsRead(item.id)}
                           title="Mark as read"
                           aria-label={`Mark ${item.title} as read`}
                           className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -356,7 +322,7 @@ export default function NotificationsPage() {
                       )}
                       <button
                         type="button"
-                        onClick={() => deleteNotification(item.id)}
+                        onClick={() => void deleteNotification(item.id)}
                         title="Remove notification"
                         aria-label={`Remove ${item.title}`}
                         className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600"
@@ -370,8 +336,8 @@ export default function NotificationsPage() {
             </div>
 
             <TablePagination
-              itemCount={filtered.length}
-              currentPage={activePage}
+              itemCount={totalItems}
+              currentPage={currentPage}
               itemsPerPage={itemsPerPage}
               onPageChange={setCurrentPage}
               onItemsPerPageChange={(size) => {

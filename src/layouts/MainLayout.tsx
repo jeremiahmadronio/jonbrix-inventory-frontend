@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Loader2, LogOut, Menu, Moon, Settings, Sun } from 'lucide-react';
 import { API_BASE_URL } from '../config/constants';
+import { notificationsApi } from '../config/api/notifications.api';
 import { SIDEBAR_SECTIONS } from '../config/navigation.config';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { Sidebar } from './Sidebar';
+
+/** How often the notification badge re-checks the unread count. */
+const NOTIFICATION_POLL_INTERVAL_MS = 2 * 60 * 1000;
 
 const EXTRA_ROUTES: Record<string, { section: string; title: string }> = {
   '/profile': { section: 'Account', title: 'Profile' },
@@ -67,8 +71,33 @@ export function MainLayout() {
   const [avatarErrorForUrl, setAvatarErrorForUrl] = useState<string | null>(
     null
   );
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const pageMeta = resolvePageMeta(location.pathname);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshUnreadCount = async () => {
+      try {
+        const res = await notificationsApi.getCount();
+        if (!cancelled && res.data) {
+          setUnreadCount(res.data.unreadCount);
+        }
+      } catch {
+        // Badge refresh is best-effort; ignore transient failures.
+      }
+    };
+
+    void refreshUnreadCount();
+    const timer = window.setInterval(
+      refreshUnreadCount,
+      NOTIFICATION_POLL_INTERVAL_MS
+    );
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [location.pathname]);
 
   const isDark =
     theme === 'dark' ||
@@ -96,7 +125,6 @@ export function MainLayout() {
   const initials = getInitials(displayName);
   const avatarSrc = resolveAvatarUrl(user?.avatarUrl);
   const showAvatar = Boolean(avatarSrc) && avatarErrorForUrl !== avatarSrc;
-  const unreadCount = 0;
 
   return (
     <div className="flex h-screen bg-background text-foreground transition-colors duration-300 relative overflow-hidden">
