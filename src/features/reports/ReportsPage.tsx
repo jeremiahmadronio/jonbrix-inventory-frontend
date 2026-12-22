@@ -34,6 +34,8 @@ import {
 } from "../../config/api/reports.api";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useTheme } from "../../hooks/useTheme";
+import { downloadReportsExcel } from "../../utils/reportExcel";
+import { downloadReportsPdf } from "../../utils/reportPdf";
 
 type ReportTabKey =
   | "sales"
@@ -730,12 +732,30 @@ export default function ReportsPage() {
     };
   }, [overview.stockHealth]);
 
-  const handleGlobalExport = (format: "PDF" | "Word" | "Excel") => {
+  const handleGlobalExport = () => {
     const periodLabel =
       appliedStartDate && appliedEndDate
         ? `${appliedStartDate} to ${appliedEndDate}`
         : "All Time";
-    toast.info(`Export ${format} (${periodLabel}) — placeholder preview only.`);
+    try {
+      downloadReportsPdf(overview, periodLabel);
+      toast.success("PDF report downloaded.");
+    } catch {
+      toast.error("Failed to generate the PDF report.");
+    }
+  };
+
+  const handleExcelExport = async () => {
+    const periodLabel =
+      appliedStartDate && appliedEndDate
+        ? `${appliedStartDate} to ${appliedEndDate}`
+        : "All Time";
+    try {
+      await downloadReportsExcel(overview, periodLabel);
+      toast.success("Excel report downloaded.");
+    } catch {
+      toast.error("Failed to generate the Excel report.");
+    }
   };
 
   const stockHealthItems = [
@@ -832,12 +852,12 @@ export default function ReportsPage() {
             )}
           </div>
 
-          {/* Right: Global Export Buttons (PDF, Word, Excel — placeholders) */}
+          {/* Right: Global Export Buttons (PDF and Excel) */}
           {canExportReports && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 lg:border-t-0 lg:pt-0">
               <button
                 type="button"
-                onClick={() => handleGlobalExport("PDF")}
+                onClick={handleGlobalExport}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <FileText className="h-4 w-4 text-red-600 dark:text-red-400" />
@@ -845,15 +865,7 @@ export default function ReportsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleGlobalExport("Word")}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-              >
-                <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                <span>Export Word</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleGlobalExport("Excel")}
+                onClick={handleExcelExport}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
