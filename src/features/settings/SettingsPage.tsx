@@ -187,7 +187,7 @@ export default function SettingsPage() {
         {/* Left Navigation */}
         <nav
           aria-label="Settings sections"
-          className="flex gap-1.5 overflow-x-auto rounded-xl border border-border bg-card p-2 lg:col-span-3 lg:flex-col"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-card p-2 lg:col-span-3 lg:flex lg:flex-col"
         >
           {SETTINGS_SECTIONS.map((sec) => {
             const Icon = sec.icon;
@@ -197,7 +197,7 @@ export default function SettingsPage() {
                 key={sec.id}
                 type="button"
                 onClick={() => setActiveSection(sec.id)}
-                className={`flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 sm:px-3 py-2.5 text-left text-xs sm:text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'

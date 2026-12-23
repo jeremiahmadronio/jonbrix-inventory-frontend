@@ -918,6 +918,119 @@ export default function ArchivePage() {
     }
   };
 
+  const renderMobileArchiveCard = (opts: {
+    key: string | number;
+    title: string;
+    subtitle?: string;
+    meta?: string;
+    dateIso?: string | null;
+    daysRemaining: number | null;
+    scheduledDeleteDate: string | null;
+    entity: PendingAction['entity'];
+    id: number;
+    name: string;
+    code?: string;
+  }) => (
+    <div key={opts.key} className="space-y-2.5 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground leading-snug break-words">
+            {opts.title}
+          </p>
+          {opts.subtitle && (
+            <p className="mt-0.5 text-xs text-muted-foreground truncate tabular-nums">
+              {opts.subtitle}
+            </p>
+          )}
+        </div>
+        {isTrash ? (
+          <span className="shrink-0 inline-flex items-center rounded-full border border-red-200/80 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400">
+            Deleted
+          </span>
+        ) : (
+          <span className="shrink-0 inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
+            Archived
+          </span>
+        )}
+      </div>
+
+      {opts.meta && (
+        <p className="text-xs text-muted-foreground">{opts.meta}</p>
+      )}
+
+      {isTrash && (
+        <div className="text-xs">
+          {renderDeleteScheduleCell(opts.daysRemaining, opts.scheduledDeleteDate)}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {isTrash ? 'Deleted' : 'Archived'}: {formatDate(opts.dateIso)}
+        </span>
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            title="Restore"
+            aria-label={`Restore ${opts.name}`}
+            onClick={() =>
+              setPendingAction({
+                entity: opts.entity,
+                kind: 'restore',
+                id: opts.id,
+                name: opts.name,
+                code: opts.code,
+              })
+            }
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+          {isTrash && (
+            <button
+              type="button"
+              title="Move to Archive"
+              aria-label={`Move ${opts.name} to Archive`}
+              onClick={() =>
+                setPendingAction({
+                  entity: opts.entity,
+                  kind: 'archive',
+                  id: opts.id,
+                  name: opts.name,
+                  code: opts.code,
+                })
+              }
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+            >
+              <Archive className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            title={isTrash ? 'Permanently delete' : 'Move to Deleted Folder'}
+            aria-label={
+              isTrash
+                ? `Permanently delete ${opts.name}`
+                : `Move ${opts.name} to Deleted Folder`
+            }
+            onClick={() =>
+              setPendingAction({
+                entity: opts.entity,
+                kind: isTrash ? 'delete' : 'trash',
+                id: opts.id,
+                name: opts.name,
+                code: opts.code,
+              })
+            }
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   const renderDeleteScheduleCell = (
     daysRemaining: number | null,
     scheduledDeleteDate: string | null
@@ -1035,10 +1148,29 @@ export default function ArchivePage() {
       )}
 
       <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        {/* Category selector: dropdown on mobile, horizontal tabs on tablet/desktop */}
+        <div className="border-b border-border bg-card p-3 sm:hidden">
+          <label htmlFor="archive-category-select" className="sr-only">
+            Select archive category
+          </label>
+          <select
+            id="archive-category-select"
+            value={category}
+            onChange={(e) => handleCategoryChange(e.target.value as ArchiveCategoryId)}
+            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-zinc-400 dark:focus:border-zinc-600 cursor-pointer"
+          >
+            {ARCHIVE_CATEGORIES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div
           role="tablist"
           aria-label="Record category"
-          className="flex overflow-x-auto border-b border-border bg-card"
+          className="hidden sm:flex overflow-x-auto border-b border-border bg-card"
         >
           {ARCHIVE_CATEGORIES.map((item) => {
             const Icon = item.icon;
@@ -1161,7 +1293,27 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {inventoryItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.inventoryId,
+                      title: item.productName,
+                      subtitle: `${item.sku} · ${item.categoryName}`,
+                      meta: `${item.supplierName ? `${item.supplierName} · ` : ''}${item.quantity} ${item.unitOfMeasurement}`,
+                      dateIso: isTrash ? item.deletedAt : item.updatedAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'inventory',
+                      id: item.inventoryId,
+                      name: item.productName,
+                      code: item.sku,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1319,7 +1471,27 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {productItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.productId,
+                      title: item.productName,
+                      subtitle: `${item.sku} · ${item.categoryName}`,
+                      meta: `${item.supplierName ? `${item.supplierName} · ` : ''}Cost ${formatCurrency(item.unitPrice)} · POS ${formatCurrency(item.posPrice)}`,
+                      dateIso: isTrash ? item.deletedAt : item.createdAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'products',
+                      id: item.productId,
+                      name: item.productName,
+                      code: item.sku,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1481,7 +1653,26 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {supplierItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.supplierId,
+                      title: item.supplierName,
+                      subtitle: item.contactNumber || item.email || undefined,
+                      meta: item.address || undefined,
+                      dateIso: isTrash ? item.deletedAt : item.createdAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'suppliers',
+                      id: item.supplierId,
+                      name: item.supplierName,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1632,7 +1823,27 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {orderItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.orderId,
+                      title: item.orderCode,
+                      subtitle: item.supplierName,
+                      meta: `${item.totalItems} ${item.totalItems === 1 ? 'item' : 'items'}${item.expectedDelivery ? ` · Due ${formatDate(item.expectedDelivery)}` : ''}`,
+                      dateIso: isTrash ? item.deletedAt : item.createdAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'orders',
+                      id: item.orderId,
+                      name: item.orderCode,
+                      code: item.orderCode,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1786,7 +1997,27 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {supplierReturnItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.returnId,
+                      title: item.returnCode,
+                      subtitle: item.supplierName,
+                      meta: `${item.totalItems} ${item.totalItems === 1 ? 'item' : 'items'}${item.reason ? ` · ${item.reason}` : ''}`,
+                      dateIso: isTrash ? item.deletedAt : item.createdAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'supplier-returns',
+                      id: item.returnId,
+                      name: item.returnCode,
+                      code: item.returnCode,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1940,7 +2171,27 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {customerReturnItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.returnId,
+                      title: item.rmaNumber,
+                      subtitle: `${item.invoiceNumber} · ${item.returnType}`,
+                      meta: `${item.totalItems} ${item.totalItems === 1 ? 'item' : 'items'} · Refund ${formatCurrency(item.refundAmount)}`,
+                      dateIso: isTrash ? item.deletedAt : item.returnDate,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'customer-returns',
+                      id: item.returnId,
+                      name: item.rmaNumber,
+                      code: item.rmaNumber,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -2095,7 +2346,26 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {serviceItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: `${item.itemType}-${item.mechanicId}`,
+                      title: item.fullName,
+                      subtitle: `${item.mechanicCode} · ${item.itemType}`,
+                      dateIso: item.deletedAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: item.itemType === 'Service' ? 'service-catalog' : 'services',
+                      id: item.mechanicId,
+                      name: item.fullName,
+                      code: item.mechanicCode,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -2259,7 +2529,27 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border/70 md:hidden">
+                  {userItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.userId,
+                      title: item.fullName,
+                      subtitle: `${item.userCode} · @${item.username}`,
+                      meta: `${item.roleName}${item.email ? ` · ${item.email}` : ''}`,
+                      dateIso: isTrash ? item.deletedAt : item.createdAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'users',
+                      id: item.userId,
+                      name: item.fullName,
+                      code: item.userCode,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -2437,7 +2727,25 @@ export default function ArchivePage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border/70 md:hidden">
+                  {roleItems.map((item) =>
+                    renderMobileArchiveCard({
+                      key: item.roleId,
+                      title: item.roleName,
+                      subtitle: `${item.permissionCount} ${item.permissionCount === 1 ? 'permission' : 'permissions'}`,
+                      dateIso: isTrash ? item.deletedAt : item.createdAt,
+                      daysRemaining: item.daysRemaining,
+                      scheduledDeleteDate: item.scheduledDeleteDate,
+                      entity: 'roles',
+                      id: item.roleId,
+                      name: item.roleName,
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">

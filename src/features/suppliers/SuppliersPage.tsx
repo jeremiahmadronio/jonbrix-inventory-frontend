@@ -293,7 +293,126 @@ export function SuppliersPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border md:hidden">
+              {suppliers.map((supplier) => (
+                <div key={supplier.supplierId} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground leading-snug">
+                      {supplier.supplierName}
+                    </p>
+                    <span
+                      className={cn(
+                        'shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+                        supplier.status === 'Inactive'
+                          ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                          : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400'
+                      )}
+                    >
+                      {supplier.status || 'Active'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 text-xs text-muted-foreground">
+                    {supplier.contactNumber && (
+                      <p className="flex items-center gap-1.5 tabular-nums text-foreground">
+                        <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <span>{supplier.contactNumber}</span>
+                      </p>
+                    )}
+                    {supplier.email && (
+                      <p className="flex items-center gap-1.5 truncate">
+                        <Mail className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{supplier.email}</span>
+                      </p>
+                    )}
+                    {supplier.address && (
+                      <p className="flex items-start gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{supplier.address}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <button
+                      type="button"
+                      onClick={() => setViewingSupplier(supplier)}
+                      className="text-xs font-medium text-muted-foreground hover:text-foreground tabular-nums cursor-pointer"
+                    >
+                      {supplier.productCount}{' '}
+                      {supplier.productCount === 1 ? 'product' : 'products'}
+                    </button>
+
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setViewingSupplier(supplier)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                        title={`View ${supplier.supplierName}`}
+                        aria-label={`View ${supplier.supplierName}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      {canEditSupplier && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormModal({
+                              open: true,
+                              mode: 'edit',
+                              supplier,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                          title={`Edit ${supplier.supplierName}`}
+                          aria-label={`Edit ${supplier.supplierName}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      )}
+                      {canArchiveSupplier && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActionModal({
+                              open: true,
+                              mode: 'archive',
+                              supplier,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                          title={`Archive ${supplier.supplierName}`}
+                          aria-label={`Archive ${supplier.supplierName}`}
+                        >
+                          <Archive className="h-4 w-4" />
+                        </button>
+                      )}
+                      {canTrashSupplier && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActionModal({
+                              open: true,
+                              mode: 'trash',
+                              supplier,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                          title={`Move ${supplier.supplierName} to trash`}
+                          aria-label={`Move ${supplier.supplierName} to trash`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -450,8 +450,64 @@ export default function AuditLogPage() {
         {loading ? (
           <TableSkeleton rows={6} columns={AUDIT_SKELETON_COLUMNS} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <>
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border md:hidden">
+              {logs.length === 0 ? (
+                <div className="py-14 px-4 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                    <Activity className="h-8 w-8 opacity-40" />
+                    <p className="text-sm font-medium text-foreground">
+                      {hasActiveFilters
+                        ? 'No matching audit logs found'
+                        : 'No audit logs recorded yet'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {hasActiveFilters
+                        ? 'Try adjusting your search, dropdowns, or date range.'
+                        : 'System activity will appear here as users perform actions.'}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                logs.map((item) => (
+                  <div key={item.logId} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground leading-snug">
+                          {item.fullName}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.roleName}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDetails(item.logId)}
+                        title="View full details"
+                        aria-label={`View details for ${item.logCode}`}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <p className="text-sm text-foreground leading-snug break-words">
+                      {item.details ||
+                        `${formatActionLabel(item.action)} ${item.entityType}`}
+                    </p>
+
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      {formatTimestamp(item.createdAt)}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-4">User</th>
@@ -527,6 +583,7 @@ export default function AuditLogPage() {
               )}
             </table>
           </div>
+          </>
         )}
 
         <TablePagination

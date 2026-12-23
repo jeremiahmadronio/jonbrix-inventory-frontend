@@ -606,7 +606,7 @@ function SalesPage() {
                 </p>
               </div>
 
-              <div className="inline-flex items-center rounded-lg border border-border bg-zinc-50 dark:bg-zinc-900 p-0.5 self-start sm:self-auto">
+              <div className="inline-flex flex-wrap items-center rounded-lg border border-border bg-zinc-50 dark:bg-zinc-900 p-0.5 self-start sm:self-auto">
                 {(
                   [
                     { key: 'month', label: 'This Month' },
@@ -618,7 +618,7 @@ function SalesPage() {
                     key={opt.key}
                     type="button"
                     onClick={() => handlePerfRangeChange(opt.key)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       perfRange === opt.key
                         ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
                         : 'text-muted-foreground hover:text-foreground'
@@ -820,8 +820,82 @@ function SalesPage() {
             {salesLoading ? (
               <TableSkeleton rows={6} columns={SALES_SKELETON_COLUMNS} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              <>
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {sales.length === 0 ? (
+                    <div className="py-14 px-4 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                        <Receipt className="h-8 w-8 opacity-40" />
+                        <p className="text-sm font-medium text-foreground">
+                          {hasSalesFilters
+                            ? 'No matching sales found'
+                            : 'No sales transactions yet'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {hasSalesFilters
+                            ? 'Try adjusting your search, status, or date filter.'
+                            : 'Completed POS transactions will appear here.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    sales.map((sale) => (
+                      <div key={sale.invoiceId} className="space-y-2.5 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold tabular-nums text-foreground">
+                              {sale.invoiceCode}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                              {formatShortDate(sale.invoiceDate)} · {sale.cashierName}
+                            </p>
+                          </div>
+                          {renderStatusBadge(sale.status)}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span className="truncate">
+                            {sale.customerName} · {sale.paymentMethod}
+                          </span>
+                          <span className="shrink-0 tabular-nums">
+                            {sale.totalItems} {sale.totalItems === 1 ? 'item' : 'items'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
+                          <span className="text-sm font-bold tabular-nums text-foreground">
+                            {formatCurrency(sale.totalAmount)}
+                          </span>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="View invoice details"
+                              onClick={() => setViewingInvoiceId(sale.invoiceId)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            {canVoidRefund && sale.status === 'Completed' && (
+                              <button
+                                type="button"
+                                title="Process product return"
+                                onClick={() => setReturningInvoiceId(sale.invoiceId)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       <th className="py-3 px-4">Invoice #</th>
@@ -919,6 +993,7 @@ function SalesPage() {
                   )}
                 </table>
               </div>
+              </>
             )}
 
             <TablePagination
@@ -1047,8 +1122,103 @@ function SalesPage() {
             {shiftsLoading ? (
               <TableSkeleton rows={5} columns={SHIFTS_SKELETON_COLUMNS} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              <>
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border md:hidden">
+                  {shifts.length === 0 ? (
+                    <div className="py-14 px-4 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                        <Store className="h-8 w-8 opacity-40" />
+                        <p className="text-sm font-medium text-foreground">
+                          {hasShiftFilters
+                            ? 'No matching shift records'
+                            : 'No cash drawer shifts recorded yet'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {hasShiftFilters
+                            ? 'Try adjusting your date range or status filter.'
+                            : 'Cashier shifts opened in POS Terminal will appear here.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    shifts.map((shift) => {
+                      const diff =
+                        shift.actualCount !== null
+                          ? Math.round(
+                              (Number(shift.actualCount) -
+                                Number(shift.totalExpected)) *
+                                100
+                            ) / 100
+                          : null;
+                      return (
+                        <div key={shift.shiftId} className="space-y-2.5 p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-sm font-semibold text-foreground">
+                              {shift.cashierName}
+                            </p>
+                            {renderStatusBadge(shift.status)}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/30 p-3 text-xs">
+                            <div>
+                              <p className="text-muted-foreground">Starting Cash</p>
+                              <p className="mt-0.5 font-medium tabular-nums text-foreground">
+                                {formatCurrency(shift.startingCash)}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Cash Sales</p>
+                              <p className="mt-0.5 font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {formatCurrency(shift.cashSales)}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Expected</p>
+                              <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                                {formatCurrency(shift.totalExpected)}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Actual Count</p>
+                              <p
+                                className={`mt-0.5 font-semibold tabular-nums ${
+                                  diff !== null && diff < 0
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : diff !== null && diff > 0
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : 'text-foreground'
+                                }`}
+                              >
+                                {shift.actualCount !== null
+                                  ? formatCurrency(shift.actualCount)
+                                  : '—'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-0.5 text-xs text-muted-foreground">
+                            <p className="tabular-nums">
+                              Opened: {formatDateTime(shift.openedAt)}
+                            </p>
+                            <p className="tabular-nums">
+                              Closed: {formatDateTime(shift.closedAt)}
+                            </p>
+                            {shift.shiftNotes && (
+                              <p className="pt-0.5 italic text-foreground/80">
+                                {shift.shiftNotes}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       <th className="py-3 px-4">Cashier</th>
@@ -1147,6 +1317,7 @@ function SalesPage() {
                   )}
                 </table>
               </div>
+              </>
             )}
 
             <TablePagination

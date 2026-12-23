@@ -277,9 +277,110 @@ export function BulkAdjustInventoryModal({
           )}
         </div>
 
-        {/* Selected Items Table */}
+        {/* Selected Items List (Mobile Cards + Desktop Table) */}
         <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden">
-          <div className="overflow-x-auto max-h-72">
+          {/* Mobile Card List */}
+          <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/80 max-h-72 overflow-y-auto md:hidden">
+            {rows.length === 0 ? (
+              <p className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                Search and select products above to queue bulk restock or
+                deduction adjustments.
+              </p>
+            ) : (
+              rows.map((row) => {
+                const type = getReasonType(row.reason);
+                const maxDeduct = row.item.quantity;
+                return (
+                  <div key={row.item.inventoryId} className="space-y-2.5 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-zinc-950 dark:text-zinc-100 leading-snug">
+                          {row.item.productName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                          {row.item.sku} · Stock: {row.item.quantity}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => removeRow(row.item.inventoryId)}
+                        aria-label={`Remove ${row.item.productName}`}
+                        className="shrink-0 rounded-md p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-600 transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={submitting || row.quantity <= 1}
+                          onClick={() =>
+                            updateRowQty(row.item.inventoryId, row.quantity - 1)
+                          }
+                          aria-label="Decrease quantity"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 cursor-pointer disabled:opacity-40"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={row.quantity}
+                          disabled={submitting}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/\D/g, '');
+                            updateRowQty(
+                              row.item.inventoryId,
+                              digits === '' ? 0 : Number.parseInt(digits, 10)
+                            );
+                          }}
+                          className="h-8 w-14 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center text-sm font-medium tabular-nums text-zinc-950 dark:text-zinc-100 outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={
+                            submitting ||
+                            (type === 'DEDUCT' && row.quantity >= maxDeduct)
+                          }
+                          onClick={() =>
+                            updateRowQty(row.item.inventoryId, row.quantity + 1)
+                          }
+                          aria-label="Increase quantity"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 cursor-pointer disabled:opacity-40"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="relative flex-1 max-w-[140px]">
+                        <select
+                          value={row.reason}
+                          disabled={submitting}
+                          onChange={(e) =>
+                            updateRowReason(row.item.inventoryId, e.target.value)
+                          }
+                          className="h-8 w-full appearance-none rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-2.5 pr-7 text-xs font-medium text-zinc-950 dark:text-zinc-100 outline-none cursor-pointer"
+                        >
+                          {BULK_REASONS.map((opt) => (
+                            <option key={opt.label} value={opt.label}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto max-h-72 md:block">
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900/95 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 <tr>

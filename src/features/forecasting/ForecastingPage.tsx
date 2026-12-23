@@ -408,8 +408,82 @@ export default function ForecastingPage() {
         {loading ? (
           <TableSkeleton columns={PRODUCT_SKELETON_COLUMNS} rows={5} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border/70 md:hidden">
+              {paginatedProducts.length === 0 ? (
+                <p className="py-10 px-4 text-center text-xs text-muted-foreground">
+                  No products with historical sales found yet.
+                </p>
+              ) : (
+                paginatedProducts.map((item) => (
+                  <div key={item.product_id} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground leading-snug">
+                          {item.product_name}
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+                          {item.sku || "—"}
+                        </p>
+                      </div>
+                      {item.reorder_by ? (
+                        <span className="shrink-0 inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400">
+                          {formatShortDate(item.reorder_by)}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          Sufficient
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2 rounded-lg bg-muted/30 p-2.5 text-center text-xs">
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">Stock</p>
+                        <p className="mt-0.5 font-medium tabular-nums text-foreground">
+                          {item.current_stock}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">30d</p>
+                        <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                          {Math.round(item.predicted_demand_30d)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">Left</p>
+                        <p
+                          className={`mt-0.5 font-semibold tabular-nums ${
+                            item.days_to_stockout !== null &&
+                            item.days_to_stockout < 7
+                              ? "text-red-600 dark:text-red-400"
+                              : item.days_to_stockout !== null &&
+                                  item.days_to_stockout < 14
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-foreground"
+                          }`}
+                        >
+                          {item.days_to_stockout !== null
+                            ? `${Math.round(item.days_to_stockout)}d`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">Conf.</p>
+                        <p className="mt-0.5 tabular-nums text-muted-foreground">
+                          {Math.round(item.confidence * 100)}%
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3">SKU</th>
@@ -447,7 +521,7 @@ export default function ForecastingPage() {
                         {item.current_stock}
                       </td>
                       <td className="px-5 py-3.5 text-right text-sm font-semibold text-foreground tabular-nums">
-                        {item.predicted_demand_30d.toFixed(1)}
+                        {Math.round(item.predicted_demand_30d)}
                       </td>
                       <td className="px-5 py-3.5 text-right text-sm tabular-nums">
                         {item.days_to_stockout !== null ? (
@@ -460,7 +534,7 @@ export default function ForecastingPage() {
                                   : "text-foreground"
                             }
                           >
-                            {item.days_to_stockout.toFixed(1)}d
+                            {Math.round(item.days_to_stockout)}d
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -486,6 +560,7 @@ export default function ForecastingPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <TablePagination

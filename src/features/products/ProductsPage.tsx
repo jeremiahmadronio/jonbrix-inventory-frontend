@@ -111,6 +111,7 @@ export function ProductsPage() {
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -380,7 +381,7 @@ export function ProductsPage() {
             </button>
 
             {/* Individual Category Cards */}
-            {categories.map((cat) => {
+            {categories.map((cat, idx) => {
               const isSelected = selectedCategoryId === cat.categoryId;
               return (
                 <div
@@ -396,6 +397,7 @@ export function ProductsPage() {
                   }}
                   className={cn(
                     'group flex items-start justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer',
+                    !showAllCategories && idx >= 3 && 'hidden sm:flex',
                     isSelected
                       ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 shadow-sm'
                       : 'border-border bg-background/60 text-foreground hover:bg-muted/50'
@@ -467,6 +469,18 @@ export function ProductsPage() {
               );
             })}
           </div>
+        )}
+
+        {!categoriesLoading && categories.length > 3 && (
+          <button
+            type="button"
+            onClick={() => setShowAllCategories((prev) => !prev)}
+            className="sm:hidden mt-3 flex h-9 w-full items-center justify-center rounded-lg border border-border bg-background text-xs font-semibold text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          >
+            {showAllCategories
+              ? 'Show less'
+              : `See more (${categories.length - 3} more)`}
+          </button>
         )}
 
         {!categoriesLoading && categories.length === 0 && (
@@ -546,7 +560,122 @@ export function ProductsPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border md:hidden">
+              {products.map((product) => {
+                const isLowStock =
+                  !product.isService &&
+                  product.stockQuantity <= product.reorderLevel;
+                return (
+                  <div key={product.productId} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground leading-snug">
+                          {product.productName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums truncate">
+                          {product.sku} · {product.categoryName}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          'shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+                          product.status === 'Inactive'
+                            ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400'
+                        )}
+                      >
+                        {product.status || 'Active'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                      <div className="flex items-center gap-3 text-xs tabular-nums">
+                        <span className="font-bold text-foreground">
+                          {formatPeso(product.unitPrice)}
+                        </span>
+                        {!product.isService && (
+                          <span
+                            className={cn(
+                              'text-muted-foreground',
+                              isLowStock && 'text-amber-600 dark:text-amber-400 font-medium'
+                            )}
+                          >
+                            Stock: {product.stockQuantity}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setViewingProduct(product)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                          title={`View ${product.productName}`}
+                          aria-label={`View ${product.productName}`}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        {canEditProduct && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductModal({
+                                open: true,
+                                mode: 'edit',
+                                product,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                            title={`Edit ${product.productName}`}
+                            aria-label={`Edit ${product.productName}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canArchiveProduct && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductActionModal({
+                                open: true,
+                                mode: 'archive',
+                                product,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                            title={`Archive ${product.productName}`}
+                            aria-label={`Archive ${product.productName}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canTrashProduct && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductActionModal({
+                                open: true,
+                                mode: 'trash',
+                                product,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                            title={`Move ${product.productName} to trash`}
+                            aria-label={`Move ${product.productName} to trash`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

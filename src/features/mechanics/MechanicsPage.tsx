@@ -481,8 +481,143 @@ function MechanicsPage() {
               )}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <>
+              {/* Mobile Card List */}
+              <div className="divide-y divide-border md:hidden">
+                {mechanics.length === 0 ? (
+                  <div className="py-14 px-4 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                      <Wrench className="h-8 w-8 opacity-40" />
+                      <p className="text-sm font-medium text-foreground">
+                        {hasActiveFilters
+                          ? 'No matching mechanics found'
+                          : 'No mechanics yet'}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {hasActiveFilters
+                          ? 'Try adjusting your search or filter.'
+                          : 'Click "Add Mechanic" to register your first mechanic.'}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  mechanics.map((mechanic) => {
+                    const isActive = mechanic.status === 'Active';
+                    return (
+                      <div key={mechanic.mechanicId} className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-foreground">
+                            {mechanic.fullName}
+                          </p>
+                          <span
+                            className={
+                              isActive
+                                ? 'inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-900/60 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'
+                                : 'inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-400'
+                            }
+                          >
+                            {mechanic.status}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/30 p-3 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">Total Sales</p>
+                            <p className="mt-0.5 font-medium tabular-nums text-foreground">
+                              {formatCurrency(mechanic.totalSales)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">
+                              Share ({summary.mechanicSharePercent}%)
+                            </p>
+                            <p className="mt-0.5 font-medium tabular-nums text-foreground">
+                              {formatCurrency(mechanic.mechanicShare)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Total Earnings</p>
+                            <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                              {formatCurrency(mechanic.totalEarnings)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Remaining</p>
+                            <p
+                              className={`mt-0.5 font-semibold tabular-nums ${
+                                mechanic.remainingBalance > 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-muted-foreground'
+                              }`}
+                            >
+                              {formatCurrency(mechanic.remainingBalance)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                          {canManageMechanics && (
+                            <button
+                              type="button"
+                              title="Edit mechanic"
+                              onClick={() => openEditModal(mechanic)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canManageCommission && (
+                            <button
+                              type="button"
+                              title="Record payout"
+                              onClick={() => setPayoutTarget(mechanic)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                            >
+                              <Banknote className="h-4 w-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            title="Payout history"
+                            onClick={() => setHistoryTarget(mechanic)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                          >
+                            <History className="h-4 w-4" />
+                          </button>
+                          {canManageMechanics && (
+                            <>
+                              <button
+                                type="button"
+                                title="Archive mechanic"
+                                onClick={() =>
+                                  setActionTarget({ mechanic, mode: 'archive' })
+                                }
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move to trash"
+                                onClick={() =>
+                                  setActionTarget({ mechanic, mode: 'trash' })
+                                }
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <th className="py-3 px-3 whitespace-nowrap">Mechanic Name</th>
@@ -637,6 +772,7 @@ function MechanicsPage() {
                 )}
               </table>
             </div>
+            </>
           )}
 
           <TablePagination
@@ -695,8 +831,102 @@ function MechanicsPage() {
           {servicesLoading ? (
             <TableSkeleton rows={6} columns={SERVICE_CATALOG_SKELETON_COLUMNS} />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <>
+              {/* Mobile Card List */}
+              <div className="divide-y divide-border md:hidden">
+                {services.length === 0 ? (
+                  <div className="py-14 px-4 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                      <ClipboardList className="h-8 w-8 opacity-40" />
+                      <p className="text-sm font-medium text-foreground">
+                        {hasServiceFilters
+                          ? 'No matching services found'
+                          : 'No services in catalog yet'}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {hasServiceFilters
+                          ? 'Try adjusting your search or filter.'
+                          : 'Click "Add Service" to create shop services (e.g. Change Oil, CVT Cleaning) for POS.'}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  services.map((service) => {
+                    const isActive = service.status === 'Active';
+                    return (
+                      <div key={service.serviceId} className="space-y-2.5 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">
+                              {service.serviceName}
+                            </p>
+                            <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                              {service.sku}
+                            </p>
+                          </div>
+                          <span
+                            className={
+                              isActive
+                                ? 'shrink-0 inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-900/60 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'
+                                : 'shrink-0 inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-400'
+                            }
+                          >
+                            {service.status}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
+                          <span className="text-sm font-bold tabular-nums text-foreground">
+                            {formatCurrency(service.defaultFee)}
+                          </span>
+                          {canManageServiceCatalog && (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                title="Edit service"
+                                onClick={() => openEditServiceModal(service)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Archive service"
+                                onClick={() =>
+                                  setServiceActionTarget({
+                                    service,
+                                    mode: 'archive',
+                                  })
+                                }
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move to trash"
+                                onClick={() =>
+                                  setServiceActionTarget({
+                                    service,
+                                    mode: 'trash',
+                                  })
+                                }
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <th className="py-3 px-4">Service Name</th>
@@ -807,6 +1037,7 @@ function MechanicsPage() {
                 )}
               </table>
             </div>
+            </>
           )}
 
           <TablePagination

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Archive, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BaseModal } from '../../../components/ui';
 import { orderApi } from '../../../config/api/order.api';
@@ -82,8 +82,7 @@ export function OrderActionModal({
               <span className="font-semibold text-zinc-950 dark:text-zinc-100">
                 {entityCode}
               </span>{' '}
-              ({entitySubtitle}) to trash? It will be hidden from the active
-              list until restored.
+              ({entitySubtitle}) to trash?
             </>
           ) : (
             <>
@@ -91,7 +90,7 @@ export function OrderActionModal({
               <span className="font-semibold text-zinc-950 dark:text-zinc-100">
                 {entityCode}
               </span>{' '}
-              ({entitySubtitle})? You can restore it later from Archive.
+              ({entitySubtitle})?
             </>
           )}
         </p>
@@ -124,7 +123,13 @@ export function OrderActionModal({
                 : 'inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50'
             }
           >
-            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {submitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : isTrash ? (
+              <Trash2 className="h-3.5 w-3.5" />
+            ) : (
+              <Archive className="h-3.5 w-3.5" />
+            )}
             <span>{isTrash ? 'Move to Trash' : 'Archive'}</span>
           </button>
         </div>

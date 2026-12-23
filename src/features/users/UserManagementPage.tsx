@@ -776,7 +776,112 @@ export default function UserManagementPage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Card List */}
+                <div className="divide-y divide-border/70 md:hidden">
+                  {users.map((item) => (
+                    <div key={item.userId} className="space-y-2.5 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground leading-snug">
+                            {item.fullName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                            <span className="font-mono tabular-nums">{item.userCode}</span> · @{item.username}
+                          </p>
+                        </div>
+                        {item.isLocked ? (
+                          <span className="shrink-0 inline-flex items-center rounded-full border border-red-200/80 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400">
+                            Locked
+                          </span>
+                        ) : (
+                          <span className="shrink-0 inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
+                            {item.status}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-0.5 text-xs text-muted-foreground">
+                        <p className="truncate">{item.email || '—'}</p>
+                        <p>
+                          <span className="font-medium text-foreground">{item.roleName}</span> · Last login: {formatLastLogin(item.lastLoginAt)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1 pt-1.5 border-t border-border/60">
+                        {canEditUser && (
+                          <button
+                            type="button"
+                            onClick={() => openUserModal(item)}
+                            title={`Edit ${item.username}`}
+                            aria-label={`Edit ${item.username}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
+                        {item.userId !== user?.userId && (
+                          <>
+                            {canEditUser && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setResetPasswordTarget(item)}
+                                  title={`Reset password for ${item.username}`}
+                                  aria-label={`Reset password for ${item.username}`}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-colors cursor-pointer"
+                                >
+                                  <KeyRound className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setLockToggleTarget(item)}
+                                  title={item.isLocked ? `Unlock ${item.username}` : `Lock ${item.username}`}
+                                  aria-label={item.isLocked ? `Unlock ${item.username}` : `Lock ${item.username}`}
+                                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors cursor-pointer ${
+                                    item.isLocked
+                                      ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+                                      : 'text-red-600 dark:text-red-400 hover:bg-red-500/10'
+                                  }`}
+                                >
+                                  {item.isLocked ? (
+                                    <Unlock className="h-4 w-4" />
+                                  ) : (
+                                    <Lock className="h-4 w-4" />
+                                  )}
+                                </button>
+                              </>
+                            )}
+                            {canArchiveUser && (
+                              <button
+                                type="button"
+                                onClick={() => setArchivingUserTarget(item)}
+                                title={`Archive ${item.username}`}
+                                aria-label={`Archive ${item.username}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canDeleteUser && (
+                              <button
+                                type="button"
+                                onClick={() => setDeletingUserTarget(item)}
+                                title={`Delete ${item.username}`}
+                                aria-label={`Delete ${item.username}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full border-collapse text-left">
                     <thead>
                       <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

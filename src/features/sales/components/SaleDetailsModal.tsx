@@ -121,12 +121,12 @@ function SaleDetailsModal({ invoiceId, onClose }: SaleDetailsModalProps) {
           </div>
 
           {/* Key Info Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 rounded-lg bg-muted/30 p-3.5 text-sm sm:rounded-none sm:bg-transparent sm:p-0">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Customer
               </p>
-              <p className="mt-1 font-medium text-foreground">
+              <p className="mt-0.5 font-medium text-foreground truncate">
                 {details.customerName}
               </p>
             </div>
@@ -134,15 +134,15 @@ function SaleDetailsModal({ invoiceId, onClose }: SaleDetailsModalProps) {
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Cashier
               </p>
-              <p className="mt-1 font-medium text-foreground">
+              <p className="mt-0.5 font-medium text-foreground truncate">
                 {details.cashierName}
               </p>
             </div>
-            <div>
+            <div className="col-span-2 sm:col-span-1">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 POS Terminal
               </p>
-              <p className="mt-1 font-medium text-foreground">
+              <p className="mt-0.5 font-medium text-foreground truncate">
                 {details.terminalName}
               </p>
             </div>
@@ -154,7 +154,33 @@ function SaleDetailsModal({ invoiceId, onClose }: SaleDetailsModalProps) {
               Items ({details.items.length})
             </p>
             <div className="rounded-lg border border-border overflow-hidden">
-              <table className="w-full text-left border-collapse text-sm">
+              {/* Mobile stacked rows */}
+              <div className="divide-y divide-border sm:hidden">
+                {details.items.map((item) => (
+                  <div key={item.soldItemId} className="space-y-1 px-3.5 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">
+                        {item.productName}
+                      </p>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                        {formatCurrency(item.lineTotal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">
+                        {item.sku}
+                        {item.mechanicName ? ` • ${item.mechanicName}` : ''}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {item.quantity} × {formatCurrency(item.unitPrice)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table */}
+              <table className="hidden w-full text-left border-collapse text-sm sm:table">
                 <thead>
                   <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <th className="py-2.5 px-3">Item</th>
@@ -253,7 +279,7 @@ function SaleDetailsModal({ invoiceId, onClose }: SaleDetailsModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
+              className="h-10 sm:h-9 w-full sm:w-auto rounded-lg bg-zinc-900 dark:bg-zinc-100 px-5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
             >
               Close
             </button>

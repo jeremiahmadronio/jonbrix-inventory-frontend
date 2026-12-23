@@ -112,6 +112,9 @@ function PosTerminalPage() {
   const [shiftChecked, setShiftChecked] = useState(false);
 
   // Filters
+  const [mobileView, setMobileView] = useState<'catalog' | 'checkout'>(
+    'catalog'
+  );
   const [catalogMode, setCatalogMode] = useState<'products' | 'services'>(
     'products'
   );
@@ -513,9 +516,62 @@ function PosTerminalPage() {
   };
 
   return (
-    <div className="h-screen w-full overflow-hidden flex flex-col lg:flex-row bg-background text-foreground">
+    <div className="h-[100dvh] w-full overflow-hidden flex flex-col lg:flex-row bg-background text-foreground">
+      {/* MOBILE TOP BAR: Catalog / Checkout switcher */}
+      <div className="lg:hidden shrink-0 border-b border-border bg-card px-3 py-2 flex items-center justify-between gap-2">
+        <div className="inline-flex flex-1 rounded-lg border border-border bg-zinc-50 dark:bg-zinc-900 p-0.5">
+          <button
+            type="button"
+            onClick={() => setMobileView('catalog')}
+            className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              mobileView === 'catalog'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Catalog
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileView('checkout')}
+            className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              mobileView === 'checkout'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Checkout{cart.length > 0 ? ` (${cart.reduce((s, c) => s + c.quantity, 0)})` : ''}
+          </button>
+        </div>
+
+        {posOnly ? (
+          <button
+            type="button"
+            onClick={() => setLogoutModalOpen(true)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 cursor-pointer"
+            title="Log out"
+            aria-label="Log out"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate(backRoute)}
+            className="inline-flex h-8 items-center gap-1 shrink-0 rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-xs font-semibold text-foreground cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back</span>
+          </button>
+        )}
+      </div>
+
       {/* LEFT PANEL: Product & Service Catalog */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div
+        className={`flex-1 flex-col min-w-0 min-h-0 ${
+          mobileView === 'catalog' ? 'flex' : 'hidden lg:flex'
+        }`}
+      >
         {/* Top Filter Bar */}
         <div className="p-3.5 border-b border-border bg-card flex flex-wrap items-center gap-2.5">
           {/* Products / Services Segmented Toggle */}
@@ -579,13 +635,13 @@ function PosTerminalPage() {
           </div>
 
           {catalogMode === 'products' && (
-            <>
+            <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
               {/* Category Filter */}
-              <div className="relative w-44">
+              <div className="relative min-w-0 sm:w-44">
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
+                  className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-xs sm:text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer truncate"
                 >
                   <option value="ALL">All Categories</option>
                   {categoryOptions.map((cat) => (
@@ -598,11 +654,11 @@ function PosTerminalPage() {
               </div>
 
               {/* Supplier Filter */}
-              <div className="relative w-44">
+              <div className="relative min-w-0 sm:w-44">
                 <select
                   value={selectedSupplier}
                   onChange={(e) => setSelectedSupplier(e.target.value)}
-                  className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
+                  className="h-9 w-full appearance-none rounded-lg border border-border bg-white dark:bg-zinc-900 pl-3 pr-8 text-xs sm:text-sm text-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer truncate"
                 >
                   <option value="ALL">All Suppliers</option>
                   {supplierOptions.map((sup) => (
@@ -613,11 +669,11 @@ function PosTerminalPage() {
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               </div>
-            </>
+            </div>
           )}
         </div>
 
-        {/* Product List Table */}
+        {/* Product List Table / Mobile Cards */}
         <div className="flex-1 overflow-y-auto">
           {catalogLoading ? (
             <div className="p-4 space-y-2.5">
@@ -626,7 +682,81 @@ function PosTerminalPage() {
               ))}
             </div>
           ) : (
-            <table className="w-full text-left border-collapse">
+            <>
+              {/* Mobile Card List */}
+              <div className="divide-y divide-border sm:hidden">
+                {filteredCatalog.length === 0 ? (
+                  <div className="py-16 px-4 text-center text-muted-foreground">
+                    <p className="text-sm font-medium text-foreground">
+                      No {catalogMode === 'services' ? 'services' : 'products'} found
+                    </p>
+                    <p className="text-xs mt-1">
+                      {catalogMode === 'services'
+                        ? 'Add services in Services → Service Catalog to see them here.'
+                        : 'Try clearing your search or category filter.'}
+                    </p>
+                  </div>
+                ) : (
+                  filteredCatalog.map((item) => {
+                    const outOfStock = !item.isService && item.stockQuantity <= 0;
+                    return (
+                      <div
+                        key={item.productId}
+                        onClick={() => !outOfStock && addToCart(item)}
+                        className={`flex items-center justify-between gap-3 px-4 py-3.5 transition-colors ${
+                          outOfStock
+                            ? 'opacity-50 cursor-not-allowed'
+                            : 'active:bg-muted/50 cursor-pointer'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-foreground truncate">
+                            {item.productName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground truncate tabular-nums">
+                            {item.sku}
+                            {!item.isService && (
+                              <>
+                                {' · '}
+                                <span
+                                  className={
+                                    outOfStock
+                                      ? 'text-red-600 dark:text-red-400 font-medium'
+                                      : 'text-emerald-600 dark:text-emerald-400 font-medium'
+                                  }
+                                >
+                                  {item.stockQuantity} in stock
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          <span className="text-sm font-semibold tabular-nums text-foreground">
+                            {formatCurrency(item.posPrice)}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={outOfStock}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              addToCart(item);
+                            }}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-zinc-900 text-foreground active:bg-zinc-900 active:text-white dark:active:bg-zinc-100 dark:active:text-zinc-900 transition-colors cursor-pointer disabled:opacity-40"
+                            aria-label={`Add ${item.productName}`}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Desktop Table */}
+              <table className="hidden w-full text-left border-collapse sm:table">
               <thead className="sticky top-0 z-10 bg-zinc-50/95 dark:bg-zinc-900/95 backdrop-blur-xs border-b border-border">
                 {catalogMode === 'services' ? (
                   <tr className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -759,15 +889,42 @@ function PosTerminalPage() {
                 )}
               </tbody>
             </table>
+            </>
           )}
         </div>
+
+        {/* Sticky Mobile Cart Bar */}
+        {cart.length > 0 && (
+          <div className="lg:hidden shrink-0 border-t border-border bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={() => setMobileView('checkout')}
+              className="flex h-11 w-full items-center justify-between rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-sm font-semibold text-white dark:text-zinc-900 shadow-sm cursor-pointer active:opacity-90"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" />
+                <span className="tabular-nums">
+                  {cart.reduce((s, c) => s + c.quantity, 0)}{' '}
+                  {cart.reduce((s, c) => s + c.quantity, 0) === 1 ? 'item' : 'items'}
+                </span>
+              </span>
+              <span className="tabular-nums">
+                Checkout • {formatCurrency(grandTotal)}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* RIGHT PANEL: Checkout & Keypad */}
-      <div className="w-full lg:w-[480px] xl:w-[540px] border-t lg:border-t-0 lg:border-l border-border bg-card flex flex-col shrink-0 min-h-0 overflow-hidden">
+      <div
+        className={`w-full flex-1 lg:flex-none lg:w-[480px] xl:w-[540px] border-t lg:border-t-0 lg:border-l border-border bg-card flex-col shrink-0 min-h-0 overflow-hidden ${
+          mobileView === 'checkout' ? 'flex' : 'hidden lg:flex'
+        }`}
+      >
         {/* Checkout Header */}
-        <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
+        <div className="px-3.5 py-2.5 border-b border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
             Checkout
           </h2>
 
@@ -777,7 +934,7 @@ function PosTerminalPage() {
                 <button
                   type="button"
                   onClick={() => setCloseShiftOpen(true)}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
                   title="Active shift open — click to close shift"
                 >
                   <Wallet className="h-3 w-3 shrink-0" />
@@ -789,7 +946,7 @@ function PosTerminalPage() {
                 <button
                   type="button"
                   onClick={() => setStartShiftOpen(true)}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
                   <span>Start Shift</span>
@@ -799,7 +956,7 @@ function PosTerminalPage() {
             <button
               type="button"
               onClick={() => setHeldModalOpen(true)}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors cursor-pointer"
+              className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors cursor-pointer"
             >
               <PauseCircle className="h-3 w-3" />
               <span>Held ({heldOrders.length})</span>
@@ -809,7 +966,7 @@ function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setLogoutModalOpen(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-2.5 text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
+                className="hidden lg:inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-2.5 text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
                 title="Log out"
               >
                 <LogOut className="h-3 w-3" />
@@ -819,7 +976,7 @@ function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => navigate(backRoute)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="hidden lg:inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="h-3 w-3" />
                 <span>Back</span>
@@ -829,13 +986,13 @@ function PosTerminalPage() {
         </div>
 
         {/* Customer Info */}
-        <div className="px-4 py-2 border-b border-border grid grid-cols-2 gap-2.5 shrink-0">
-          <div>
-            <div className="flex items-center justify-between mb-0.5">
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Customer Name (Optional)
+        <div className="px-4 py-2.5 border-b border-border grid grid-cols-2 items-end gap-2.5 shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-1">
+              <label className="block truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Customer Name
               </label>
-              <span className="text-[10px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
                 {customerName.length}/80
               </span>
             </div>
@@ -844,16 +1001,16 @@ function PosTerminalPage() {
               value={customerName}
               maxLength={80}
               onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Enter customer name"
-              className="h-8 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500"
+              placeholder="Optional"
+              className="h-9 sm:h-8 w-full rounded-lg border border-border bg-white dark:bg-zinc-900 px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500"
             />
           </div>
-          <div>
-            <div className="flex items-center justify-between mb-0.5">
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Contact Number <span className="text-red-500">*</span>
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-1">
+              <label className="block truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Contact No. <span className="text-red-500">*</span>
               </label>
-              <span className="text-[10px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
                 {contactNumber.length}/11
               </span>
             </div>
@@ -871,7 +1028,7 @@ function PosTerminalPage() {
                 }
               }}
               placeholder="09XXXXXXXXX"
-              className={`h-8 w-full rounded-lg border bg-white dark:bg-zinc-900 px-2.5 text-xs tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors ${
+              className={`h-9 sm:h-8 w-full rounded-lg border bg-white dark:bg-zinc-900 px-2.5 text-xs tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors ${
                 contactError
                   ? 'border-red-500 dark:border-red-500 focus:border-red-500 dark:focus:border-red-500'
                   : 'border-border focus:border-zinc-400 dark:focus:border-zinc-500'

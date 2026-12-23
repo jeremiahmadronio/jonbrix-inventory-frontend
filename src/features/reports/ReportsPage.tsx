@@ -1300,11 +1300,33 @@ export default function ReportsPage() {
 
       {/* Bottom Section: Detailed Records Table (All Operational Modules via Tabs) */}
       <section className="overflow-hidden rounded-xl border border-border bg-card">
-        {/* Table Module Tabs */}
+        {/* Table Module Tabs: Select dropdown on mobile, tab bar on tablet/desktop */}
+        <div className="border-b border-border bg-card p-3 sm:hidden">
+          <label htmlFor="report-tab-select" className="sr-only">
+            Select report table
+          </label>
+          <select
+            id="report-tab-select"
+            value={activeTableTab}
+            onChange={(e) => {
+              setActiveTableTab(e.target.value as ReportTabKey);
+              setTableSearch("");
+              setCurrentPage(1);
+            }}
+            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-zinc-400 dark:focus:border-zinc-600 cursor-pointer"
+          >
+            {REPORT_TABS.map((tab) => (
+              <option key={tab.key} value={tab.key}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div
           role="tablist"
           aria-label="Report data tables"
-          className="flex overflow-x-auto border-b border-border bg-card"
+          className="hidden sm:flex overflow-x-auto border-b border-border bg-card"
         >
           {REPORT_TABS.map((tab) => {
             const isSelected = activeTableTab === tab.key;
@@ -1388,7 +1410,45 @@ export default function ReportsPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile Card List (dynamic for all 7 report tabs) */}
+            <div className="divide-y divide-border md:hidden">
+              {paginatedRows.map((row, idx) => {
+                const primaryCol = activeTable.columns[0];
+                const statusCol = activeTable.columns.find((c) => c.key === "status");
+                const detailCols = activeTable.columns.filter(
+                  (c) => c.key !== primaryCol?.key && c.key !== "status"
+                );
+                const statusValue = statusCol ? String(row[statusCol.key] ?? "") : "";
+                return (
+                  <div key={idx} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 text-sm font-semibold text-foreground tabular-nums break-words">
+                        {primaryCol ? String(row[primaryCol.key] ?? "—") : "—"}
+                      </p>
+                      {statusCol && statusValue && statusValue !== "—" && (
+                        <span className="shrink-0">{renderStatusBadge(statusValue)}</span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg bg-muted/30 p-3 text-xs">
+                      {detailCols.map((col) => (
+                        <div key={col.key} className="min-w-0">
+                          <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+                            {col.label}
+                          </p>
+                          <p className="mt-0.5 font-medium tabular-nums text-foreground truncate">
+                            {String(row[col.key] ?? "—")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold uppercase tracking-wider text-muted-foreground">

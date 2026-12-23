@@ -39,7 +39,7 @@ export function KpiCard({
       type={isInteractive ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'w-full rounded-xl border bg-card px-5 py-4 text-left transition-colors',
+        'w-full rounded-xl border bg-card px-3.5 py-3.5 sm:px-5 sm:py-4 text-left transition-colors',
         active
           ? 'border-zinc-400 dark:border-zinc-500'
           : 'border-border',
@@ -59,7 +59,7 @@ export function KpiCard({
 
       <p
         className={cn(
-          'mt-2 text-2xl font-bold tracking-tight tabular-nums',
+          'mt-2 text-lg sm:text-2xl font-bold tracking-tight tabular-nums truncate',
           VALUE_TONE_CLASSES[tone]
         )}
       >

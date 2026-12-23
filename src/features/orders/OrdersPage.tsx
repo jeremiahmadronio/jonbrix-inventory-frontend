@@ -488,18 +488,25 @@ export function OrdersPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="border-b border-border flex items-center gap-6 overflow-x-auto">
+      <div className="border-b border-border grid grid-cols-3 sm:flex sm:items-center sm:gap-6">
         {(
           [
-            { id: 'ORDER_LIST', label: 'Order List', count: summary.totalOrders },
+            {
+              id: 'ORDER_LIST',
+              label: 'Order List',
+              mobileLabel: 'Orders',
+              count: summary.totalOrders,
+            },
             {
               id: 'SUPPLIER_RETURNS',
               label: 'Supplier Returns',
+              mobileLabel: 'Supplier',
               count: summary.supplierReturns,
             },
             {
               id: 'CUSTOMER_RETURNS',
               label: 'Customer Returns',
+              mobileLabel: 'Customer',
               count: summary.customerReturns,
             },
           ] as const
@@ -511,14 +518,15 @@ export function OrdersPage() {
               type="button"
               onClick={() => switchTab(tab.id)}
               className={cn(
-                'relative pb-3 text-xs font-semibold uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer',
+                'relative pb-3 text-[11px] sm:text-xs font-semibold uppercase tracking-wider whitespace-nowrap text-center sm:text-left transition-colors cursor-pointer',
                 isActive
                   ? 'text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <span>{tab.label}</span>
-              <span className="ml-1.5 tabular-nums text-muted-foreground font-medium">
+              <span className="sm:hidden">{tab.mobileLabel}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="ml-1 sm:ml-1.5 tabular-nums text-muted-foreground font-medium">
                 ({tab.count})
               </span>
               {isActive && (
@@ -676,7 +684,268 @@ export function OrdersPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile Card Lists */}
+            <div className="divide-y divide-border md:hidden">
+              {activeTab === 'ORDER_LIST' &&
+                orders.map((order) => (
+                  <div key={order.orderId} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold tabular-nums text-foreground break-all">
+                          {order.orderCode}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                          {order.supplierName}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          'shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+                          getStatusBadgeClass(order.status)
+                        )}
+                      >
+                        {order.status}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-1.5 border-t border-border/60">
+                      <span className="tabular-nums">
+                        {order.totalItems} {order.totalItems === 1 ? 'item' : 'items'} · Due{' '}
+                        {formatDate(order.expectedDelivery)}
+                      </span>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setViewingOrder(order)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          title={`View ${order.orderCode}`}
+                          aria-label={`View ${order.orderCode}`}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        {canArchiveOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'archive',
+                                entityKind: 'order',
+                                entityId: order.orderId,
+                                entityCode: order.orderCode,
+                                entitySubtitle: order.supplierName,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                            title={`Archive ${order.orderCode}`}
+                            aria-label={`Archive ${order.orderCode}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canTrashOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'trash',
+                                entityKind: 'order',
+                                entityId: order.orderId,
+                                entityCode: order.orderCode,
+                                entitySubtitle: order.supplierName,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                            title={`Move ${order.orderCode} to trash`}
+                            aria-label={`Move ${order.orderCode} to trash`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+              {activeTab === 'SUPPLIER_RETURNS' &&
+                supplierReturns.map((sr) => (
+                  <div key={sr.returnId} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold tabular-nums text-foreground">
+                          {sr.returnCode}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                          {sr.supplierName}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          'shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+                          getStatusBadgeClass(sr.status)
+                        )}
+                      >
+                        {sr.status}
+                      </span>
+                    </div>
+                    {sr.reason && (
+                      <p className="text-xs text-muted-foreground line-clamp-2">
+                        {sr.reason}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-1.5 border-t border-border/60">
+                      <span className="tabular-nums">
+                        {sr.totalItems} {sr.totalItems === 1 ? 'item' : 'items'} ·{' '}
+                        {formatDate(sr.createdAt)}
+                      </span>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewingReturn({
+                              kind: 'supplier',
+                              returnId: sr.returnId,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          title={`View ${sr.returnCode}`}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        {canArchiveOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'archive',
+                                entityKind: 'supplier-return',
+                                entityId: sr.returnId,
+                                entityCode: sr.returnCode,
+                                entitySubtitle: sr.supplierName,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 cursor-pointer"
+                            title={`Archive ${sr.returnCode}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canTrashOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'trash',
+                                entityKind: 'supplier-return',
+                                entityId: sr.returnId,
+                                entityCode: sr.returnCode,
+                                entitySubtitle: sr.supplierName,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 cursor-pointer"
+                            title={`Move ${sr.returnCode} to trash`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+              {activeTab === 'CUSTOMER_RETURNS' &&
+                customerReturns.map((cr) => (
+                  <div key={cr.returnId} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold tabular-nums text-foreground">
+                          {cr.rmaNumber}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground truncate tabular-nums">
+                          {cr.invoiceNumber} · {cr.returnType}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          'shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+                          getStatusBadgeClass(cr.status)
+                        )}
+                      >
+                        {cr.status}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-border/60">
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="font-bold text-foreground">
+                          {formatPeso(cr.refundAmount)}
+                        </span>
+                        <span className="text-muted-foreground">
+                          · {cr.totalItems} {cr.totalItems === 1 ? 'item' : 'items'}
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewingReturn({
+                              kind: 'customer',
+                              returnId: cr.returnId,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          title={`View ${cr.rmaNumber}`}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        {canArchiveOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'archive',
+                                entityKind: 'customer-return',
+                                entityId: cr.returnId,
+                                entityCode: cr.rmaNumber,
+                                entitySubtitle: cr.invoiceNumber,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 cursor-pointer"
+                            title={`Archive ${cr.rmaNumber}`}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canTrashOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActionModal({
+                                open: true,
+                                mode: 'trash',
+                                entityKind: 'customer-return',
+                                entityId: cr.returnId,
+                                entityCode: cr.rmaNumber,
+                                entitySubtitle: cr.invoiceNumber,
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 cursor-pointer"
+                            title={`Move ${cr.rmaNumber} to trash`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {/* Desktop Tables */}
+            <div className="hidden overflow-x-auto md:block">
               {activeTab === 'ORDER_LIST' && (
                 <table className="w-full text-left border-collapse">
                   <thead>

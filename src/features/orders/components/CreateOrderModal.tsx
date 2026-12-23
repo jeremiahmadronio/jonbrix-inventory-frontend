@@ -380,7 +380,160 @@ export function CreateOrderModal({
             </button>
           </div>
 
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
+          {/* Mobile Order Item Cards */}
+          <div className="space-y-3 md:hidden">
+            {rows.map((row) => {
+              const qty = Number.parseInt(row.quantity, 10) || 0;
+              const conv = Number.parseInt(row.conversionRate, 10) || 1;
+              const price = Number.parseFloat(row.unitPrice) || 0;
+              const lineTotal = qty * price;
+              const selectedProd = supplierProducts.find(
+                (p) => String(p.productId) === row.productId
+              );
+
+              return (
+                <div
+                  key={row.key}
+                  className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/30 p-3 space-y-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <select
+                        value={row.productId}
+                        onChange={(e) =>
+                          handleProductSelect(row.key, e.target.value)
+                        }
+                        disabled={submitting || !supplierId || loadingProducts}
+                        className="h-9 w-full appearance-none rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-3 pr-8 text-xs font-medium text-zinc-950 dark:text-zinc-100 outline-none disabled:bg-zinc-50 dark:disabled:bg-zinc-900/50 disabled:text-zinc-400 cursor-pointer"
+                      >
+                        <option value="">
+                          {!supplierId
+                            ? 'Select supplier first...'
+                            : loadingProducts
+                              ? 'Loading products...'
+                              : supplierProducts.length === 0
+                                ? 'No products linked'
+                                : 'Select product...'}
+                        </option>
+                        {supplierProducts.map((prod) => {
+                          const alreadyPicked =
+                            selectedProductIds.has(String(prod.productId)) &&
+                            row.productId !== String(prod.productId);
+                          return (
+                            <option
+                              key={prod.productId}
+                              value={prod.productId}
+                              disabled={alreadyPicked}
+                            >
+                              {prod.productName} ({prod.sku})
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveRow(row.key)}
+                      disabled={submitting || rows.length === 1}
+                      aria-label="Remove item"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-400 hover:text-red-600 cursor-pointer disabled:opacity-30"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                        Qty
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={row.quantity}
+                        onChange={(e) =>
+                          updateRowField(
+                            row.key,
+                            'quantity',
+                            e.target.value.replace(/\D/g, '').slice(0, 6)
+                          )
+                        }
+                        disabled={submitting}
+                        className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-center text-xs font-medium tabular-nums text-zinc-950 dark:text-zinc-100 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                        Unit
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedProd?.unitOfMeasurement || '—'}
+                        readOnly
+                        tabIndex={-1}
+                        className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 px-2.5 text-center text-xs font-medium text-zinc-600 dark:text-zinc-400 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                        Conversion
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={row.conversionRate}
+                        onChange={(e) =>
+                          updateRowField(
+                            row.key,
+                            'conversionRate',
+                            e.target.value.replace(/\D/g, '').slice(0, 5)
+                          )
+                        }
+                        placeholder="1"
+                        disabled={submitting}
+                        className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-center text-xs tabular-nums text-zinc-950 dark:text-zinc-100 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                        Unit Price
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={row.unitPrice}
+                        onChange={(e) =>
+                          updateRowField(
+                            row.key,
+                            'unitPrice',
+                            sanitizeDecimal(e.target.value)
+                          )
+                        }
+                        placeholder="0.00"
+                        disabled={submitting}
+                        className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-right text-xs font-medium tabular-nums text-zinc-950 dark:text-zinc-100 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1.5 border-t border-zinc-200/70 dark:border-zinc-800 text-xs">
+                    <span className="text-zinc-500 dark:text-zinc-400">
+                      {conv > 1 && qty > 0
+                        ? `= ${qty * conv} ${selectedProd?.unitOfMeasurement || 'units'}`
+                        : 'Line Total'}
+                    </span>
+                    <span className="font-semibold tabular-nums text-zinc-950 dark:text-zinc-100">
+                      {formatPeso(lineTotal)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Order Items Table */}
+          <div className="hidden md:block rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[740px]">
               <thead>
                 <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

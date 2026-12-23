@@ -207,7 +207,7 @@ export function InventoryAdjustModal({
           <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
             Action
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 p-1 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             {(
               [
                 { value: 'DEDUCT', label: 'Deduct' },
@@ -222,10 +222,10 @@ export function InventoryAdjustModal({
                 disabled={submitting}
                 onClick={() => handleTypeChange(opt.value)}
                 className={cn(
-                  'rounded-md px-2.5 py-1.5 font-medium transition-colors cursor-pointer disabled:opacity-50',
+                  'h-9 rounded-lg border px-2.5 text-center font-medium transition-colors cursor-pointer disabled:opacity-50',
                   adjustmentType === opt.value
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 shadow-2xs'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 font-semibold shadow-xs'
+                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 )}
               >
                 {opt.label}

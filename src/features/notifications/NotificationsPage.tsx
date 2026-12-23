@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowUpRight,
   Bell,
   Check,
   CheckCheck,
   Loader2,
-  Package,
-  ShoppingCart,
   Trash2,
-  TrendingUp,
-  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, TablePagination } from '../../components/ui';
@@ -33,51 +28,85 @@ function formatRelativeTime(iso: string): string {
   return `${Math.floor(diffSeconds / 86400)}d ago`;
 }
 
-function getTypeMeta(type: string) {
+function getTypeMeta(type: string, title = '') {
+  const isCritical =
+    type === 'OUT_OF_STOCK' ||
+    (type === 'LOW_STOCK' && title.toLowerCase().includes('critical'));
+
+  if (isCritical) {
+    return {
+      tag: 'Critical',
+      tagClass:
+        'border-red-200/80 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-400',
+      linkLabel: 'View Inventory',
+    };
+  }
+
   switch (type) {
     case 'LOW_STOCK':
       return {
-        icon: AlertTriangle,
-        iconClass: 'text-red-600 dark:text-red-400',
-        bgClass: 'bg-red-50 dark:bg-red-950/40',
+        tag: 'Low Stock',
+        tagClass:
+          'border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400',
+        linkLabel: 'View Inventory',
+      };
+    case 'STOCK_ADJUSTMENT':
+      return {
+        tag: 'Stock',
+        tagClass:
+          'border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-400',
         linkLabel: 'View Inventory',
       };
     case 'PURCHASE_ORDER':
+    case 'ORDER':
       return {
-        icon: ShoppingCart,
-        iconClass: 'text-emerald-600 dark:text-emerald-400',
-        bgClass: 'bg-emerald-50 dark:bg-emerald-950/40',
+        tag: 'Order',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
         linkLabel: 'View Orders',
+      };
+    case 'RETURN':
+      return {
+        tag: 'Return',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
+        linkLabel: 'View Returns',
+      };
+    case 'ARCHIVE':
+      return {
+        tag: 'Archive',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
+        linkLabel: 'Open Archive',
+      };
+    case 'SYSTEM':
+      return {
+        tag: 'Forecast',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
+        linkLabel: 'View Forecast',
       };
     case 'NEW_USER':
       return {
-        icon: Users,
-        iconClass: 'text-zinc-700 dark:text-zinc-300',
-        bgClass: 'bg-zinc-100 dark:bg-zinc-800',
+        tag: 'User',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
         linkLabel: 'View Users',
       };
     case 'DAILY_SALES':
       return {
-        icon: TrendingUp,
-        iconClass: 'text-blue-600 dark:text-blue-400',
-        bgClass: 'bg-blue-50 dark:bg-blue-950/40',
+        tag: 'Sales',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
         linkLabel: 'Open Reports',
-      };
-    case 'STOCK_ADJUSTMENT':
-      return {
-        icon: Package,
-        iconClass: 'text-amber-600 dark:text-amber-400',
-        bgClass: 'bg-amber-50 dark:bg-amber-950/40',
-        linkLabel: 'View Inventory',
       };
     default:
       return {
-        icon: Bell,
-        iconClass: 'text-zinc-700 dark:text-zinc-300',
-        bgClass: 'bg-zinc-100 dark:bg-zinc-800',
+        tag: 'Notice',
+        tagClass: 'border-border bg-muted/60 text-muted-foreground',
         linkLabel: 'View',
       };
   }
+}
+
+function notifyBadge(unreadCount: number) {
+  window.dispatchEvent(
+    new CustomEvent('notifications:updated', { detail: { unreadCount } })
+  );
 }
 
 export default function NotificationsPage() {
@@ -102,6 +131,7 @@ export default function NotificationsPage() {
       }
       if (countRes.data) {
         setUnreadCount(countRes.data.unreadCount);
+        notifyBadge(countRes.data.unreadCount);
       }
     } catch {
       toast.error('Failed to load notifications.');
@@ -120,7 +150,11 @@ export default function NotificationsPage() {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      setUnreadCount((prev) => {
+        const next = Math.max(0, prev - 1);
+        notifyBadge(next);
+        return next;
+      });
     } catch {
       toast.error('Failed to update notification.');
     }
@@ -131,6 +165,7 @@ export default function NotificationsPage() {
       await notificationsApi.markAllRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
+      notifyBadge(0);
       toast.success('All notifications marked as read.');
     } catch {
       toast.error('Failed to mark notifications as read.');
@@ -143,7 +178,11 @@ export default function NotificationsPage() {
       await notificationsApi.remove(id);
       toast.success('Notification removed.');
       if (target && !target.isRead) {
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+        setUnreadCount((prev) => {
+        const next = Math.max(0, prev - 1);
+        notifyBadge(next);
+        return next;
+      });
       }
       void loadNotifications();
     } catch {
@@ -155,6 +194,7 @@ export default function NotificationsPage() {
     try {
       await notificationsApi.clearAll();
       setUnreadCount(0);
+      notifyBadge(0);
       toast.success('All notifications cleared.');
       void loadNotifications();
     } catch {
@@ -204,7 +244,8 @@ export default function NotificationsPage() {
 
       {/* Main Card */}
       <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        {/* Toolbar matching Dashboard segmented controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
             <button
               type="button"
@@ -212,9 +253,9 @@ export default function NotificationsPage() {
                 setFilter('all');
                 setCurrentPage(1);
               }}
-              className={`cursor-pointer rounded-md px-3 py-1.5 font-semibold transition-colors ${
+              className={`cursor-pointer rounded-md px-3.5 py-1.5 font-semibold transition-colors ${
                 filter === 'all'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -226,18 +267,18 @@ export default function NotificationsPage() {
                 setFilter('unread');
                 setCurrentPage(1);
               }}
-              className={`cursor-pointer rounded-md px-3 py-1.5 font-semibold transition-colors ${
+              className={`cursor-pointer rounded-md px-3.5 py-1.5 font-semibold transition-colors ${
                 filter === 'unread'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Unread ({unreadCount})
+              Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
             </button>
           </div>
 
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            {totalItems} {totalItems === 1 ? 'item' : 'items'}
+            {totalItems} {totalItems === 1 ? 'notification' : 'notifications'}
           </p>
         </div>
 
@@ -263,72 +304,76 @@ export default function NotificationsPage() {
           <>
             <div className="divide-y divide-border/70">
               {notifications.map((item) => {
-                const meta = getTypeMeta(item.type);
-                const Icon = meta.icon;
+                const meta = getTypeMeta(item.type, item.title);
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-start justify-between gap-4 px-4 py-4 sm:px-5 transition-colors hover:bg-muted/30 ${
-                      item.isRead ? 'opacity-75' : 'bg-primary/[0.03]'
+                    className={`flex flex-col gap-2 px-4 py-3 sm:px-5 sm:py-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between ${
+                      item.isRead ? 'bg-card' : 'bg-muted/20 dark:bg-muted/10'
                     }`}
                   >
-                    <div className="flex min-w-0 items-start gap-3.5">
-                      <div
-                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${meta.bgClass}`}
-                      >
-                        <Icon className={`h-4 w-4 ${meta.iconClass}`} />
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-foreground">
-                            {item.title}
-                          </p>
-                          {!item.isRead && (
-                            <span className="h-2 w-2 rounded-full bg-primary" />
-                          )}
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            {formatRelativeTime(item.createdAt)}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                          {item.message}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <p
+                          className={`text-[13px] sm:text-sm leading-snug ${
+                            item.isRead
+                              ? 'font-normal text-muted-foreground'
+                              : 'font-semibold text-foreground'
+                          }`}
+                        >
+                          {item.title}
                         </p>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] sm:text-[11px] font-medium leading-none ${meta.tagClass}`}
+                        >
+                          {meta.tag}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
+                        {item.message}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end sm:gap-4">
+                      <span className="whitespace-nowrap text-[11px] sm:text-xs text-muted-foreground tabular-nums">
+                        {formatRelativeTime(item.createdAt)}
+                      </span>
+
+                      <div className="flex items-center gap-0.5 sm:gap-1">
                         {item.link && (
                           <Link
                             to={item.link}
                             onClick={() => {
                               if (!item.isRead) void markAsRead(item.id);
                             }}
-                            className="inline-flex items-center gap-1 pt-0.5 text-xs font-semibold text-foreground hover:underline"
+                            title={meta.linkLabel}
+                            aria-label={`${meta.linkLabel} for ${item.title}`}
+                            className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           >
-                            <span>{meta.linkLabel}</span>
-                            <ArrowUpRight className="h-3.5 w-3.5" />
+                            <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                           </Link>
                         )}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      {!item.isRead && (
+                        {!item.isRead && (
+                          <button
+                            type="button"
+                            onClick={() => void markAsRead(item.id)}
+                            title="Mark as read"
+                            aria-label={`Mark ${item.title} as read`}
+                            className="inline-flex h-7 w-7 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => void markAsRead(item.id)}
-                          title="Mark as read"
-                          aria-label={`Mark ${item.title} as read`}
-                          className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          onClick={() => void deleteNotification(item.id)}
+                          title="Remove notification"
+                          aria-label={`Remove ${item.title}`}
+                          className="inline-flex h-7 w-7 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
                         >
-                          <Check className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void deleteNotification(item.id)}
-                        title="Remove notification"
-                        aria-label={`Remove ${item.title}`}
-                        className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      </div>
                     </div>
                   </div>
                 );

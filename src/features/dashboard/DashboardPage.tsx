@@ -234,11 +234,11 @@ function DashboardPage() {
               {loading ? (
                 <KpiRowSkeleton count={4} />
               ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                   {/* Featured Monochrome Primary Card */}
                   <Link
                     to="/sales"
-                    className="rounded-xl border border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 px-5 py-4 text-left text-white dark:text-zinc-900 shadow-xs transition-opacity hover:opacity-95"
+                    className="rounded-xl border border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 px-3.5 py-3.5 sm:px-5 sm:py-4 text-left text-white dark:text-zinc-900 shadow-xs transition-opacity hover:opacity-95"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-zinc-300 dark:text-zinc-600 truncate">
@@ -246,7 +246,7 @@ function DashboardPage() {
                       </span>
                       <Banknote className="h-4 w-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
                     </div>
-                    <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
+                    <p className="mt-2 text-lg sm:text-2xl font-bold tracking-tight tabular-nums truncate">
                       {formatCurrency(overview.todaySalesRevenue)}
                     </p>
                     <p className="mt-1 text-xs text-zinc-300 dark:text-zinc-600 truncate">
@@ -312,7 +312,7 @@ function DashboardPage() {
                   </p>
                 </div>
 
-                <div className="inline-flex items-center rounded-lg border border-border bg-zinc-100/80 dark:bg-zinc-900 p-0.5 self-start sm:self-auto">
+                <div className="inline-flex flex-wrap items-center rounded-lg border border-border bg-zinc-100/80 dark:bg-zinc-900 p-0.5 self-start sm:self-auto">
                   {(
                     [
                       { key: "7d", label: "7 DAYS" },
@@ -324,7 +324,7 @@ function DashboardPage() {
                       key={opt.key}
                       type="button"
                       onClick={() => handleRangeChange(opt.key)}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                         forecastRange === opt.key
                           ? "bg-white dark:bg-zinc-800 text-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
@@ -370,7 +370,52 @@ function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Card List */}
+              <div className="divide-y divide-border sm:hidden">
+                {loading ? (
+                  Array.from({ length: 4 }).map((_, idx) => (
+                    <div key={idx} className="p-4">
+                      <Skeleton className="h-12 w-full rounded-md" />
+                    </div>
+                  ))
+                ) : overview.topSellingProducts.length === 0 ? (
+                  <p className="px-4 py-10 text-center text-xs text-muted-foreground">
+                    No product sales recorded yet.
+                  </p>
+                ) : (
+                  overview.topSellingProducts.map((product) => (
+                    <div key={product.productId} className="space-y-2 px-4 py-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground line-clamp-2">
+                          {product.productName}
+                        </p>
+                        <span
+                          className={`shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                            product.status === "Out of Stock"
+                              ? "bg-red-50 dark:bg-red-950/50 border-red-200/80 dark:border-red-900/60 text-red-700 dark:text-red-400"
+                              : product.status === "Low Stock"
+                                ? "bg-amber-50 dark:bg-amber-950/50 border-amber-200/80 dark:border-amber-900/60 text-amber-700 dark:text-amber-400"
+                                : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400"
+                          }`}
+                        >
+                          {product.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatCurrency(product.revenue)}
+                        </span>
+                        <span className="tabular-nums">
+                          {product.unitsSold} sold · {product.currentStock} in stock
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[680px] text-left">
                   <thead className="border-b border-border bg-muted/40">
                     <tr className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -447,16 +492,16 @@ function DashboardPage() {
           <div className="xl:col-span-4 space-y-6">
             {/* Quick Access 2x2 Grid */}
             {hasAnyQuickAccess && (
-              <div className="rounded-xl border border-border bg-card p-5 space-y-3.5">
+              <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   Quick Access
                 </h2>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                   {canPos && (
                     <Link
                       to="/pos"
-                      className="rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 p-4 text-white dark:text-zinc-900 transition-colors"
+                      className="rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 p-3.5 sm:p-4 text-white dark:text-zinc-900 transition-colors"
                     >
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 dark:bg-zinc-900/10 mb-3">
                         <Monitor className="h-4 w-4" />
@@ -471,7 +516,7 @@ function DashboardPage() {
                   {canInventory && (
                     <Link
                       to="/inventory"
-                      className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-4 transition-colors"
+                      className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-3.5 sm:p-4 transition-colors"
                     >
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white dark:bg-zinc-800 text-foreground mb-3">
                         <Package className="h-4 w-4" />
@@ -488,7 +533,7 @@ function DashboardPage() {
                   {canOrders && (
                     <Link
                       to="/orders"
-                      className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-4 transition-colors"
+                      className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-3.5 sm:p-4 transition-colors"
                     >
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white dark:bg-zinc-800 text-foreground mb-3">
                         <ClipboardList className="h-4 w-4" />
@@ -505,7 +550,7 @@ function DashboardPage() {
                   {canSales && (
                     <Link
                       to="/sales"
-                      className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-4 transition-colors"
+                      className="rounded-xl border border-border bg-zinc-50/70 dark:bg-zinc-900/60 hover:border-zinc-400 dark:hover:border-zinc-600 p-3.5 sm:p-4 transition-colors"
                     >
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white dark:bg-zinc-800 text-foreground mb-3">
                         <ShoppingCart className="h-4 w-4" />

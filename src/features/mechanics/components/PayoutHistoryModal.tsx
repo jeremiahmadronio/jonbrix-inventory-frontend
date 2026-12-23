@@ -86,28 +86,28 @@ function PayoutHistoryModal({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-lg border border-border bg-zinc-50/70 dark:bg-zinc-900/50 p-3">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-zinc-50/70 dark:bg-zinc-900/50 p-2.5 sm:p-3">
+              <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground leading-tight">
                 Total Earnings
               </p>
-              <p className="mt-1 text-base font-bold tabular-nums text-foreground">
+              <p className="mt-1.5 text-sm sm:text-base font-bold tabular-nums text-foreground truncate">
                 {formatCurrency(history?.totalEarnings ?? 0)}
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-zinc-50/70 dark:bg-zinc-900/50 p-3">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-zinc-50/70 dark:bg-zinc-900/50 p-2.5 sm:p-3">
+              <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground leading-tight">
                 Total Paid Out
               </p>
-              <p className="mt-1 text-base font-bold tabular-nums text-foreground">
+              <p className="mt-1.5 text-sm sm:text-base font-bold tabular-nums text-foreground truncate">
                 {formatCurrency(history?.totalPaidOut ?? 0)}
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-zinc-50/70 dark:bg-zinc-900/50 p-3">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-zinc-50/70 dark:bg-zinc-900/50 p-2.5 sm:p-3">
+              <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground leading-tight">
                 Remaining
               </p>
-              <p className="mt-1 text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <p className="mt-1.5 text-sm sm:text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
                 {formatCurrency(history?.remainingBalance ?? 0)}
               </p>
             </div>
@@ -125,7 +125,32 @@ function PayoutHistoryModal({
             </div>
           ) : (
             <div className="max-h-72 overflow-auto rounded-lg border border-border">
-              <table className="w-full text-left border-collapse text-sm">
+              {/* Mobile Card List */}
+              <div className="divide-y divide-border sm:hidden">
+                {payouts.map((p) => (
+                  <div key={p.payoutId} className="space-y-1 px-3.5 py-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs font-medium text-foreground tabular-nums">
+                        {formatDateTime(p.payoutDate)}
+                      </p>
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {formatCurrency(p.amount)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      By {p.processedByName}
+                    </p>
+                    {p.notes && (
+                      <p className="text-xs text-muted-foreground italic">
+                        {p.notes}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <table className="hidden w-full text-left border-collapse text-sm sm:table">
                 <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900 border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="py-2.5 px-3">Date &amp; Time</th>
@@ -163,7 +188,7 @@ function PayoutHistoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-lg border border-border bg-white dark:bg-zinc-900 px-4 text-xs font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="h-10 sm:h-9 w-full sm:w-auto rounded-lg border border-border bg-white dark:bg-zinc-900 px-4 text-xs font-semibold text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               Close
             </button>

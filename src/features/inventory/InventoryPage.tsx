@@ -421,7 +421,112 @@ export function InventoryPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border md:hidden">
+              {items.map((item) => (
+                <div key={item.inventoryId} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground leading-snug">
+                        {item.productName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums truncate">
+                        {item.sku} · {item.categoryName}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+                        getStockBadgeClass(item.stockStatus)
+                      )}
+                    >
+                      {item.stockStatus}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+                      <span>
+                        Stock:{' '}
+                        <strong
+                          className={cn(
+                            'font-semibold',
+                            item.stockStatus === 'Out of Stock'
+                              ? 'text-red-600 dark:text-red-400'
+                              : item.stockStatus === 'Low Stock'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-foreground'
+                          )}
+                        >
+                          {item.quantity}
+                        </strong>
+                      </span>
+                      <span>Reorder: {item.reorderLevel}</span>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setViewingItem(item)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                        title={`View details for ${item.productName}`}
+                        aria-label={`View details for ${item.productName}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      {canAdjustStock && (
+                        <button
+                          type="button"
+                          onClick={() => setAdjustingItem(item)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                          title={`Adjust stock for ${item.productName}`}
+                          aria-label={`Adjust stock for ${item.productName}`}
+                        >
+                          <SlidersHorizontal className="h-4 w-4" />
+                        </button>
+                      )}
+                      {canArchiveInventory && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActionModal({
+                              open: true,
+                              mode: 'archive',
+                              item,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                          title={`Archive ${item.productName}`}
+                          aria-label={`Archive ${item.productName}`}
+                        >
+                          <Archive className="h-4 w-4" />
+                        </button>
+                      )}
+                      {canTrashInventory && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActionModal({
+                              open: true,
+                              mode: 'trash',
+                              item,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                          title={`Move ${item.productName} to trash`}
+                          aria-label={`Move ${item.productName} to trash`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

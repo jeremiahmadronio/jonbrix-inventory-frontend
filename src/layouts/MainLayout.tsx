@@ -88,6 +88,16 @@ export function MainLayout() {
       }
     };
 
+    const handleNotificationsUpdated = (event: Event) => {
+      const custom = event as CustomEvent<{ unreadCount?: number }>;
+      if (typeof custom.detail?.unreadCount === 'number') {
+        setUnreadCount(custom.detail.unreadCount);
+      } else {
+        void refreshUnreadCount();
+      }
+    };
+
+    window.addEventListener('notifications:updated', handleNotificationsUpdated);
     void refreshUnreadCount();
     const timer = window.setInterval(
       refreshUnreadCount,
@@ -95,6 +105,7 @@ export function MainLayout() {
     );
     return () => {
       cancelled = true;
+      window.removeEventListener('notifications:updated', handleNotificationsUpdated);
       window.clearInterval(timer);
     };
   }, [location.pathname]);

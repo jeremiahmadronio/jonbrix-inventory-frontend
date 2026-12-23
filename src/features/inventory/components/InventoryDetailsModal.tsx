@@ -261,8 +261,8 @@ export function InventoryDetailsModal({
 
         {/* Stock Movement History (10 per page) */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
               Stock Movement History
               {!loading && totalEvents > 0 && (
                 <span className="ml-1.5 font-medium tabular-nums">
@@ -272,8 +272,8 @@ export function InventoryDetailsModal({
             </h4>
 
             {totalEvents > EVENTS_PAGE_SIZE && (
-              <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                <span className="tabular-nums">
+              <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 shrink-0">
+                <span className="tabular-nums whitespace-nowrap">
                   Page {eventPage} of {totalPages}
                 </span>
                 <div className="flex items-center gap-1">
@@ -318,8 +318,55 @@ export function InventoryDetailsModal({
               No stock adjustments recorded yet.
             </p>
           ) : (
-            <div className="max-h-56 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
-              <table className="w-full text-left border-collapse">
+            <div className="max-h-60 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+              {/* Mobile Card List */}
+              <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/80 sm:hidden">
+                {events.map((ev) => {
+                  const delta = ev.quantityAfter - ev.quantityBefore;
+                  return (
+                    <div key={ev.eventId} className="space-y-1 px-3.5 py-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                          {formatEventLabel(ev.eventType)}
+                        </span>
+                        <span className="tabular-nums whitespace-nowrap">
+                          <span className="text-zinc-500 dark:text-zinc-400">
+                            {ev.quantityBefore} →{' '}
+                          </span>
+                          <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                            {ev.quantityAfter}
+                          </span>
+                          {delta !== 0 && (
+                            <span
+                              className={cn(
+                                'ml-1 font-semibold',
+                                delta > 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-red-600 dark:text-red-400'
+                              )}
+                            >
+                              ({delta > 0 ? `+${delta}` : delta})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <span className="truncate">
+                          {formatDate(ev.createdAt)} · {ev.createdByName}
+                        </span>
+                      </div>
+                      {ev.reason && (
+                        <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                          {ev.reason}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <table className="hidden w-full text-left border-collapse sm:table">
                 <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-900/95 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   <tr>
                     <th className="px-3.5 py-2">Date</th>

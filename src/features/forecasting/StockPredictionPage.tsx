@@ -569,8 +569,75 @@ export default function StockPredictionPage() {
         {loading ? (
           <TableSkeleton columns={HORIZON_SKELETON_COLUMNS} rows={5} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border/70 md:hidden">
+              {paginatedItems.length === 0 ? (
+                <p className="py-10 px-4 text-center text-sm text-muted-foreground">
+                  No matching products with sales history found.
+                </p>
+              ) : (
+                paginatedItems.map((item) => (
+                  <div key={item.product_id} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground leading-snug">
+                          {item.product_name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                          <span className="font-mono tabular-nums">
+                            {item.sku || "—"}
+                          </span>
+                          {item.supplier_name ? ` · ${item.supplier_name}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${urgencyBadgeClass(
+                          item.urgency,
+                        )}`}
+                      >
+                        {item.urgency}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60 text-xs">
+                      <div className="flex items-center gap-3 tabular-nums">
+                        <span className="text-muted-foreground">
+                          Stock:{" "}
+                          <strong className="font-medium text-foreground">
+                            {item.current_stock}
+                          </strong>
+                        </span>
+                        <span className="text-muted-foreground">
+                          Order:{" "}
+                          <strong className="font-semibold text-foreground">
+                            {item.recommended_order > 0
+                              ? `${item.recommended_order} pcs`
+                              : "—"}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {canCreateOrder && item.recommended_order > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void openQuickOrder(item)}
+                          title="Create Purchase Order"
+                          aria-label={`Create Purchase Order for ${item.product_name}`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3">SKU</th>
@@ -658,6 +725,7 @@ export default function StockPredictionPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <TablePagination
