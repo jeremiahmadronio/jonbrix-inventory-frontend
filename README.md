@@ -6,7 +6,7 @@ This is the React + TypeScript single-page application (SPA) built to be **fully
 
 > **Backend Repository:** [https://github.com/jeremiahmadronio/jonbrix-inventory-backend](https://github.com/jeremiahmadronio/jonbrix-inventory-backend)
 
-> **Live Demo:** [https://jonbrix-inventory-demoapp.vercel.app/login](https://jonbrix-inventory-demoapp.vercel.app/login)
+> **Live Demo:** [https://jonbrix-inventory-demoapp.vercel.app/login](https://jonbrix-inventory-demo.vercel.app/)
 
 ## Overview
 
